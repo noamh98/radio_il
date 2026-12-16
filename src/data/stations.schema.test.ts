@@ -11,11 +11,11 @@ describe('station lists', () => {
     expect(stationListSchema.safeParse(tvJson).success).toBe(true)
   })
   it('rejects an http stream', () => {
-    const bad = [{ id: 'x', name: 'x', group: 'public', streams: [{ url: 'http://a.example/s', format: 'mp3' }] }]
+    const bad = [{ id: 'x', name: 'x', short: 'x', color: '#FFFFFF', group: 'public', streams: [{ url: 'http://a.example/s', format: 'mp3' }] }]
     expect(stationListSchema.safeParse(bad).success).toBe(false)
   })
   it('rejects a duplicate id', () => {
-    const one = { id: 'x', name: 'x', group: 'public', streams: [{ url: 'https://a.example/s', format: 'mp3' }] }
+    const one = { id: 'x', name: 'x', short: 'x', color: '#FFFFFF', group: 'public', streams: [{ url: 'https://a.example/s', format: 'mp3' }] }
     expect(stationListSchema.safeParse([one, one]).success).toBe(false)
   })
   it('ids are unique across radio and tv', () => {

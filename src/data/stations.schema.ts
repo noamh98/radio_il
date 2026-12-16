@@ -9,6 +9,10 @@ export const streamSchema = z.object({
 export const stationSchema = z.object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   name: z.string().min(1),
+  /** Text inside the colored badge. Short: it must fit a 40px square. */
+  short: z.string().min(1).max(5),
+  /** Badge background. A light color: the badge text is dark. */
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   group: z.enum(['public', 'army', 'regional', 'religious', 'music', 'arabic', 'tv']),
   streams: z.array(streamSchema).min(1),
 })
@@ -23,3 +27,13 @@ export const stationListSchema = z.array(stationSchema).superRefine((list, ctx) 
 
 export type Stream = z.infer<typeof streamSchema>
 export type Station = z.infer<typeof stationSchema>
+
+export const groupLabels: Record<Station['group'], string> = {
+  public: 'תאגיד השידור',
+  army: 'גלי צה"ל',
+  regional: 'רדיו אזורי',
+  religious: 'רדיו דתי',
+  music: 'מוזיקה',
+  arabic: 'ערבית',
+  tv: 'טלוויזיה',
+}

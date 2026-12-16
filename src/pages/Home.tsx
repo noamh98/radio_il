@@ -1,22 +1,48 @@
 import { radioStations } from '../data'
+import { groupLabels } from '../data/stations.schema'
+import { MiniPlayer } from '../components/MiniPlayer'
+import { StationBadge } from '../components/StationBadge'
+import { getEngine, usePlayer } from '../player/usePlayer'
 
 export default function Home() {
+  const { station: current } = usePlayer()
   return (
-    <main className="mx-auto max-w-2xl p-4">
-      <h1 className="text-2xl font-bold">רדיו ישראלי</h1>
-      <p className="mt-2 text-slate-300">הנגן נמצא בבנייה. קודם בודקים אילו שידורים עובדים במכשיר.</p>
-      <a
-        href="#/check"
-        className="mt-4 flex min-h-13 items-center justify-center rounded-xl bg-sky-500 px-5 font-semibold text-slate-950"
-      >
-        בדיקת שידורים
-      </a>
-      <h2 className="mt-8 text-lg font-semibold">התחנות ברשימה</h2>
-      <ul className="mt-2 divide-y divide-slate-700">
-        {radioStations.map((s) => (
-          <li key={s.id} className="py-3">{s.name}</li>
-        ))}
-      </ul>
-    </main>
+    <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
+      <header className="px-4 pt-5 pb-3">
+        <h1 className="text-[26px] font-bold">רדיו ישראלי</h1>
+      </header>
+
+      <main className="flex-1 px-4">
+        <h2 className="text-sm font-medium text-muted">כל התחנות</h2>
+        <ul className="mt-1">
+          {radioStations.map((s) => {
+            const selected = current?.id === s.id
+            return (
+              <li key={s.id} className="border-b border-line-soft">
+                <button
+                  type="button"
+                  onClick={() => getEngine().play(s)}
+                  aria-current={selected ? 'true' : undefined}
+                  className="flex min-h-15 w-full items-center gap-3 py-2 text-start"
+                >
+                  <StationBadge station={s} />
+                  <div className="min-w-0 flex-1">
+                    <div className={`text-base font-medium ${selected ? 'text-accent' : ''}`}>{s.name}</div>
+                    <div className="text-[13px] text-muted">{groupLabels[s.group]}</div>
+                  </div>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        <p className="py-6 text-center">
+          <a href="#/check" className="inline-flex min-h-11 items-center px-3 text-sm text-muted underline">
+            בדיקת שידורים
+          </a>
+        </p>
+      </main>
+
+      <MiniPlayer />
+    </div>
   )
 }
