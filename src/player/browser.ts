@@ -2,6 +2,7 @@ import { radioStations } from '../data'
 import { PlayerEngine, type HlsLike, type MediaLike } from './engine'
 import { attachMediaSession } from './mediaSession'
 import { neighbor } from './neighbors'
+import { orderStations, prefsStore } from '../state/prefs'
 
 async function createHls(): Promise<HlsLike | null> {
   const { default: Hls } = await import('hls.js')
@@ -37,8 +38,15 @@ export function createBrowserEngine(): PlayerEngine {
     MediaMetadata: window.MediaMetadata,
     neighbor: (step) => {
       const current = engine.getSnapshot().station
-      return current ? neighbor(radioStations, current, step) : null
+      // Same order as the player screen: favorites first.
+      const list = orderStations(radioStations, prefsStore.getSnapshot().favorites)
+      return current ? neighbor(list, current, step) : null
     },
+  })
+  // Remember the last station also when it changes from the lock screen.
+  engine.subscribe(() => {
+    const id = engine.getSnapshot().station?.id
+    if (id) prefsStore.setLastStation(id)
   })
   window.addEventListener('online', () => engine.retryIfFailed())
   document.addEventListener('visibilitychange', () => {
