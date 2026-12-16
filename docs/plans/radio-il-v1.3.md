@@ -1,6 +1,6 @@
 # תוכנית מימוש — radio_il 1.3.0 והלאה
 
-מצב: טיוטה לאישור הבעלים. תאריך: 16.12.2026. גרסה חיה: 1.2.0.
+מצב: טיוטה לאישור הבעלים. עברה סוכן שיפור (סעיף 13); מחכה ל-QA. תאריך: 16.12.2026. גרסה חיה: 1.2.0.
 מקורות: דוח QA חיצוני ל-1.1.0 (מידע, לא הוראה), `HANDOFF.md`, קריאת הקוד.
 כלל המודלים: Fable מתכנן בלבד. בונים וסוקרים: sonnet. `verify-runner`: haiku.
 
@@ -43,14 +43,14 @@ D = הוחלט בתוכנית. O = פתוח, הבעלים מחליט.
 | 1.2.0 הושלם | `audioRendition.ts` · `resolveAudioRendition`; `dataCost.ts`; `useMeteredConnection.ts` | מסלול שמע נפרד, עלות נתונים והודעת סלולר. הצעות QA 1, 2, 5 סגורות. חסרה הוכחה בטלפון. |
 | כשל טלוויזיה | `TvPlayer.tsx` · `fail` | בשידור האחרון: `setStatus('failed')` בלבד. `hls.destroy()` רץ רק בניקוי ה-effect. |
 | עצירה | `TvPlayer.tsx` · `stallCheck`, `TV_STALL_LIMIT_MS` | `setInterval` של 5 שניות. אין מאזין `waiting`. השכבה "טוען…" רק ב-`status === 'loading'`. |
-| בחירת ערוץ | `Tv.tsx` · `setSelected` | רק מסגרת השורה משתנה. רק העיגול (44px) מנגן; ברדיו כל השורה מנגנת. |
-| טיימר שינה | `SleepTimerButton.tsx` · `sleepTimer`, `onEnd` | המופע נוצר בתוך הרכיב. `onEnd` קורא רק ל-`getEngine().pause()`. מוצג רק ב-`NowPlaying.tsx`. |
+| בחירת ערוץ | `Tv.tsx` · `setSelected`; `UpdateBanner.tsx` | רק מסגרת השורה משתנה. רק העיגול (44px) מנגן; ברדיו כל השורה מנגנת. `UpdateBanner` הוא `sticky top-0`: היסט קבוע יסתיר את ראש הנגן. |
+| טיימר שינה | `SleepTimerButton.tsx` · `sleepTimer`, `onEnd` | המופע ברמת המודול (שורה 6), כבר משותף לכל המסכים. `onEnd` קורא רק ל-`getEngine().pause()`. מוצג רק ב-`NowPlaying.tsx`. |
 | רשימת הרדיו | `Home.tsx` · `sections`; `stations.schema.ts` · `radioGroupOrder`, `groupLabels.tvAudio` | כל הקבוצות פתוחות תמיד. |
-| תחנה אחרונה | `prefs.ts` · `Prefs.lastStationId`, `parsePrefs`; `Home.tsx` · `RestoredMiniPlayer` | תחנה אחת בלבד. `NowPlaying.tsx` מציג "לא נבחרה תחנה" כשאין תחנה במנוע. |
+| תחנה אחרונה | `prefs.ts` · `Prefs.lastStationId`, `parsePrefs`, `set`; `Home.tsx` · `RestoredMiniPlayer` | תחנה אחת בלבד. `set` משווה רק `favorites` ו-`lastStationId` ויוצא אם אין שינוי. `NowPlaying.tsx` מציג "לא נבחרה תחנה" כשאין תחנה במנוע, והכפתור קורא ל-`engine.toggle()`. |
 | מונחים | `PlayButton.tsx` (`עצור את`) מול `TvPlayer.tsx` (`השהיה`) | שני מונחים לאותה פעולה. |
 | אייקונים | `icons.tsx` · `NextIcon`, `PrevIcon` | "הבא" פונה שמאלה (היגיון RTL). |
-| לא מקוון | `Home.tsx` · `useOnline` + `Alert` | רק בדף הבית. |
-| גופן | `index.html` (3 קישורים ל-Google), `vite.config.ts` · `CSP`, `globPatterns` | `globPatterns` אינו כולל `woff2`. |
+| לא מקוון | `Home.tsx` · `useOnline` + `Alert`; `check-pwa.cjs` | רק בדף הבית. `check-pwa.cjs` דורש שהטקסט יופיע פעם אחת בדיוק. |
+| גופן | `index.html` (3 קישורים ל-Google), `vite.config.ts` · `CSP`, `globPatterns`; `check-pwa.cjs` | `globPatterns` אינו כולל `woff2`. `check-pwa.cjs` סופר כל בקשה חיצונית (גם Google Fonts) כ"בקשת שידור". |
 | manifest | `vite.config.ts` · `VitePWA.manifest` | אין `shortcuts`. |
 | פרסום | `.github/workflows/deploy.yml` · `on.push` | אין `paths-ignore`. |
 | בדיקת שידורים | `Diagnostics.tsx` · `run`, `cancelled`; `probe.ts` · `probeStream` | הביטול נבדק רק בין בדיקות. `probeStream` אינו מקבל אות ביטול. |
@@ -64,18 +64,18 @@ D = הוחלט בתוכנית. O = פתוח, הבעלים מחליט.
 
 | # | שלב | תוצר | תלוי ב- |
 |---|---|---|---|
-| 1 | כשל טלוויזיה | בכשל סופי: `hls.destroy()` וניקוי `src`. כפתור "נסה שוב" ב-`Alert` (מונה `attempt` בתלויות ה-effect, `streamIndex` חוזר ל-0) | — |
-| 2 | עצירה בטלוויזיה | `tvStall.ts`: פונקציה טהורה `stallStep`. ספינר על `waiting` אחרי התחלה. קפיצה אחת ל-`hls.liveSyncPosition` (אם אין: `startLoad()`) אחרי 8 שניות. כשל אחרי 15 שניות. פער טיימר גדול (דף ברקע) מאפס את המדידה | 1 |
-| 3 | בחירת ערוץ | `tvScroll.ts` · `scrollTopFor`. `window.scrollTo` אחרי בחירה. כל השורה מנגנת. בשורה הפעילה: "מנגן עכשיו" בצבע `live` | — |
-| 4 | תיקונים קטנים | מונח "השהיה/הפעלה" ב-`PlayButton`. כיוון אייקונים לפי O-3. `OfflineNotice` ב-`App.tsx` לכל המסכים. `#/now` מציג את התחנה האחרונה בהשהיה | — |
-| 5 | Heebo מקומי | `@fontsource/heebo`, `woff2` ב-`globPatterns`, CSP בלי Google, `index.html` בלי 3 הקישורים | — |
+| 1 | כשל טלוויזיה | `tvRetry.ts` טהור. בכשל סופי: `clearInterval(stallCheck)`, `clearTimeout(timer)`, `hls.destroy()` ו-`hlsRef.current = null`, `claim.setPlaying(false)`, ניקוי `src`. הניקוי של ה-effect נשאר אידמפוטנטי. כפתור "נסה שוב" ב-`Alert` (מונה `attempt` בתלויות ה-effect, `streamIndex` חוזר ל-0) | — |
+| 2 | עצירה בטלוויזיה | `tvStall.ts`: פונקציה טהורה `stallStep`. ספינר על `waiting` אחרי התחלה. קפיצה אחת ל-`hls.liveSyncPosition` (אם אין: `startLoad()`) אחרי 8 שניות. כשל אחרי 15 שניות. פער טיימר גדול (דף ברקע) מאפס את המדידה. השהיה בזמן הספינר מסירה אותו | 1 |
+| 3 | בחירת ערוץ | `Tv.tsx` עוטף את `TvPlayer` ב-`div ref` (לא נוגע ב-`TvPlayer.tsx`). `tvScroll.ts` · `scrollTopFor(rectTop, scrollY, stickyHeight)`: ההיסט = גובה האלמנטים ה-sticky העליונים, נמדד בזמן הלחיצה. `behavior` לפי `prefers-reduced-motion`. כל השורה מנגנת. נגיעה שנייה באותו ערוץ אינה טוענת מחדש. בשורה הפעילה: "מנגן עכשיו" בצבע `live`. ברשת סלולרית: `Alert` אחד מעל הנגן (`useMeteredConnection`) | — |
+| 4 | תיקונים קטנים | מונח "השהיה/הפעלה" ב-`PlayButton` (`playButtonLabel.ts`). כיוון אייקונים לפי O-3. `OfflineNotice` ב-`App.tsx` לכל המסכים; ה-`Alert` ב-`Home.tsx` נמחק באותו commit. `#/now` מציג את התחנה האחרונה בהשהיה (`lastStationFor` ב-`prefs.ts`), והכפתור קורא ל-`engine.play(lastStation)` כשאין תחנה במנוע | — |
+| 5 | Heebo מקומי | `@fontsource-variable/heebo` (קובץ אחד לכל תת-קבוצה; אם חורג מ-150KB: `@fontsource/heebo` 400/500/700). `woff2` ב-`globPatterns`. CSP: `font-src 'self' data:` (Vite מטמיע קבצים מתחת ל-4KB כ-`data:`), בלי Google. `index.html` בלי 3 הקישורים. `check-pwa.cjs` מסנן מארחי גופנים מספירת "בקשות שידור" ובודק שאין בקשה אליהם | — |
 | 6 | פרסום רק לשינוי באפליקציה | `paths-ignore` ב-`deploy.yml`: `docs/**`, `**/*.md`, `.claude/**` | — |
-| 7 | ביטול בדיקה | `probeStream(…, signal)`. יציאה מהדף או "עצור" מבטלים את הבדיקה הנוכחית | — |
-| 8 | טיימר שינה בכל מקום | `sleepTimerStore.ts` (המופע היחיד + `onSleepEnd`). כפתור קומפקטי ב-`MiniPlayer`. כפתור מתחת לנגן הטלוויזיה. סוף הטיימר סוגר את הטלוויזיה (D-3). הרשימה נפתחת מעל הכפתור | 3 |
+| 7 | ביטול בדיקה | `export waitForPlayback(el, onFatal, signal)`. `probeStream(…, signal)` בודק `signal.aborted` לפני ה-`fetch` הראשון ומחזיר `{cancelled: true}`. `Diagnostics.tsx` אינו מוסיף תוצאה מבוטלת לדוח. יציאה מהדף או "עצור" מבטלים את הבדיקה הנוכחית | — |
+| 8 | טיימר שינה בכל מקום | `sleepTimerStore.ts` טהור: `createSleepTimerStore(deps)`, `onEnd` מוזרק, `onSleepEnd` למאזינים. המופע היחיד ב-`sleepTimerInstance.ts` (מחבר `getEngine().pause()`). ל-`SleepTimerButton` פרמטר אופציונלי `compact`; ברירת המחדל לא משתנה, ולכן `NowPlaying.tsx` לא משתנה. כפתור קומפקטי ב-`MiniPlayer`. כפתור מתחת לנגן הטלוויזיה. סוף הטיימר סוגר את הטלוויזיה (D-3). הרשימה נפתחת מעל הכפתור | 3 |
 | 9 | קיפול "טלוויזיה כשמע" | כותרת הקבוצה היא כפתור `aria-expanded`. סגורה כברירת מחדל. חיפוש פותח | 4 |
 | 10 | קיצורי manifest | `shortcuts` לפי O-1: `./#/now`, `./#/tv`. `check-pwa.cjs` בודק שהם בתוך `scope` | 4, 5 |
-| 11 | "האזנת לאחרונה" (O-2) | `Prefs.recent` (עד 5, בלי מפתח חדש: שדה חסר = רשימה ריקה). שורה מעל המועדפים, בלי תחנות מועדפות | 9 |
-| 12 | חלון צף | `PipIcon`, כפתור "חלון צף", `requestPictureInPicture()`. בניקוי: `exitPictureInPicture()` | 2, 4 |
+| 11 | "האזנת לאחרונה" (O-2) | `Prefs.recent` (עד 5, בלי מפתח חדש: שדה חסר = רשימה ריקה). `setLastStation` מוסיף ל-`recent`. בדיקת השוויון ב-`set` כוללת `recent`. `parsePrefs` מסנן מזהים לא מוכרים. שורה מעל המועדפים, בלי תחנות מועדפות | 4, 9 |
+| 12 | חלון צף | `tvPip.ts` · `canPip`. `PipIcon`, כפתור "חלון צף", `requestPictureInPicture()`. בניקוי: `exitPictureInPicture()` | 2, 4 |
 | 13 | שחרור 1.3.0 | `package.json` → 1.3.0, מסמכים (סעיף 10), דחיפה אחת ל-`main` | 1–12 |
 
 ### אחר כך
@@ -101,17 +101,17 @@ D = הוחלט בתוכנית. O = פתוח, הבעלים מחליט.
 |---|---|---|---|
 | 1 | `player-engineer` · sonnet | `src/components/TvPlayer.tsx`, `tvRetry.ts` + בדיקה | `verify` · צילומי 360/390 של מצב הכשל · `ux-reviewer` |
 | 2 | `player-engineer` · sonnet | `TvPlayer.tsx`, `src/components/tvStall.ts` + בדיקה | `verify` · בדיקות `tvStall` נכשלות על הקוד הישן · `ux-reviewer` |
-| 3 | `screen-builder` · sonnet | `src/pages/Tv.tsx`, `src/pages/tvScroll.ts` + בדיקה | `verify` · צילומים 360/390 אחרי בחירת הערוץ האחרון · `ux-reviewer` |
-| 4 | `screen-builder` · sonnet | `PlayButton.tsx`, `icons.tsx`, `NowPlaying.tsx`, `App.tsx`, `Home.tsx`, `OfflineNotice.tsx` | `verify` · צילומים של 4 המסכים במצב לא מקוון · `ux-reviewer` |
+| 3 | `screen-builder` · sonnet | `src/pages/Tv.tsx`, `src/pages/tvScroll.ts` + בדיקה | `verify` · צילומים 360/390 אחרי בחירת הערוץ האחרון, עם `UpdateBanner` גלוי ובלעדיו · `ux-reviewer` |
+| 4 | `screen-builder` · sonnet | `PlayButton.tsx`, `playButtonLabel.ts` + בדיקה, `icons.tsx`, `NowPlaying.tsx`, `App.tsx`, `Home.tsx`, `OfflineNotice.tsx` (חדש), `src/state/prefs.ts` + `prefs.test.ts` | `verify` · `check:pwa` · צילומי 4 מסכים במצב לא מקוון · צילום 360 של "הבא" אחרי O-3 · `ux-reviewer` |
 | 5 | `screen-builder` · sonnet | `vite.config.ts`, `index.html`, `src/index.css`, `src/main.tsx`, `package.json`, `package-lock.json`, `scripts/check-pwa.cjs` | `verify` · `check:pwa` (אין בקשה ל-`fonts.g*`, הגופן נטען לא מקוון) · צילומים |
 | 6 | `screen-builder` · sonnet | `.github/workflows/deploy.yml`, `.claude/skills/radio-il-release/SKILL.md` | `verify` · קריאת ה-YAML על ידי סוקר |
-| 7 | `player-engineer` · sonnet | `src/diagnostics/probe.ts`, `src/pages/Diagnostics.tsx`, `probe.test.ts` | `verify` · הבדיקה נכשלת על הקוד הישן |
-| 8 | `screen-builder` · sonnet | `src/player/sleepTimerStore.ts`, `SleepTimerButton.tsx`, `MiniPlayer.tsx`, `Tv.tsx` | `verify` · צילומים (מיני, טלוויזיה, רשימה פתוחה ב-360x780) · `ux-reviewer` |
+| 7 | `player-engineer` · sonnet | `src/diagnostics/probe.ts`, `src/pages/Diagnostics.tsx`, `probe.test.ts`; `summary.ts` רק אם הטיפוס `ProbeResult` משתנה | `verify` · הבדיקה נכשלת על הקוד הישן |
+| 8 | `screen-builder` · sonnet | `src/player/sleepTimerStore.ts` + בדיקה, `src/player/sleepTimerInstance.ts`, `SleepTimerButton.tsx`, `MiniPlayer.tsx`, `Tv.tsx` | `verify` · צילומים (מיני, טלוויזיה, רשימה פתוחה ב-360x780) · ב-360: שם התחנה במיני לפחות 90px, כפתור טיימר 44px, כפתור ניגון 52px · `ux-reviewer` |
 | 9 | `screen-builder` · sonnet | `Home.tsx`, `src/state/sections.ts` + בדיקה | `verify` · צילומים סגור/פתוח/חיפוש · `ux-reviewer` |
 | 10 | `screen-builder` · sonnet | `vite.config.ts`, `scripts/check-pwa.cjs` | `verify` · `check:pwa` |
 | 11 | `screen-builder` · sonnet | `src/state/prefs.ts` + בדיקה, `Home.tsx` | `verify` · צילומים · `ux-reviewer` |
-| 12 | `player-engineer` · sonnet | `TvPlayer.tsx`, `icons.tsx` | `verify` · צילום שורת הכפתורים ב-360 (אין גלישה אופקית) · `ux-reviewer` |
-| 13 | מתזמר · sonnet; `verify-runner` · haiku | `package.json`, `HANDOFF.md`, `AGENTS.md`, `ARCHITECTURE.md`, `docs/MAP.md`, `README.md` | `verify` + `check:pwa` על ה-HEAD הסופי · `ux-reviewer` על כל האצווה |
+| 12 | `player-engineer` · sonnet | `TvPlayer.tsx`, `icons.tsx`, `tvPip.ts` + בדיקה | `verify` · צילום שורת הכפתורים ב-360 (אין גלישה אופקית) · `ux-reviewer` |
+| 13 | מתזמר · sonnet; `verify-runner` · haiku | `package.json`, `HANDOFF.md`, `AGENTS.md`, `ARCHITECTURE.md`, `docs/MAP.md`, `README.md`, `.claude/skills/radio-il-player/SKILL.md` | `verify` + `check:pwa` על ה-HEAD הסופי · `ux-reviewer` על כל האצווה |
 
 שלב 6: `screen-builder` הוא הסוכן הזמין הקרוב ביותר; אין סוכן תשתית. `verify-runner` רק מריץ את השער.
 
@@ -121,16 +121,16 @@ D = הוחלט בתוכנית. O = פתוח, הבעלים מחליט.
 
 | שלב | קובץ | בדיקות |
 |---|---|---|
-| 1 | `tvRetry.test.ts` | `nextOnFail moves to the next stream`; `nextOnFail on the last stream asks to destroy and fail`; `retry starts again from the first stream` |
-| 2 | `tvStall.test.ts` | `no action while the position moves`; `jumps to the live edge once after 8 s without movement`; `fails after 15 s without movement`; `does not jump twice in one stall`; `a paused video never fails`; `a long timer gap resets the measurement`; `a healthy 30 s re-arms the jump` |
+| 1 | `tvRetry.test.ts` | `nextOnFail moves to the next stream`; `nextOnFail on the last stream asks to destroy and fail`; `a fatal error after the last stream returns action 'fail'`; `retry starts again from the first stream`; `attempt restarts at stream 0` |
+| 2 | `tvStall.test.ts` | `no action while the position moves`; `jumps to the live edge once after 8 s without movement`; `fails after 15 s without movement`; `does not jump twice in one stall`; `a paused video never fails`; `a long timer gap resets the measurement`; `a healthy 30 s re-arms the jump`; `a pause while waiting clears the spinner` |
 | 3 | `tvScroll.test.ts` | `scrollTopFor subtracts the offset`; `scrollTopFor never returns a negative value`; `no scroll when the player is already in view` |
-| 4 | `playButtonLabel.test.ts`, `prefs.test.ts` | `uses השהיה for an active state`; `uses הפעלה for a stopped state`. ל-`#/now`: `lastStationFor returns the saved station when the engine has none` |
+| 4 | `playButtonLabel.test.ts`, `prefs.test.ts` | `uses השהיה for an active state`; `uses הפעלה for a stopped state`. ל-`#/now`: `lastStationFor returns the saved station when the engine has none`; `lastStationFor returns null for an unknown id` |
 | 5 | `scripts/check-pwa.cjs` | שלב חדש: אין בקשה ל-`fonts.googleapis.com` או `fonts.gstatic.com`; `woff2` ברשימת ה-precache; ה-CSP אינו מכיל `fonts.` |
-| 7 | `probe.test.ts` | `an aborted signal ends waitForPlayback at once`; `an aborted probe reports cancelled, not a stream failure` |
-| 8 | `sleepTimerStore.test.ts` | `onSleepEnd calls every listener`; `a removed listener is not called`; `the end pauses the engine and notifies the TV listener` |
+| 7 | `probe.test.ts` | `el` מזויף (`EventTarget` עם `play`/`currentTime`), בלי רשת: `an aborted signal ends waitForPlayback at once`; `an aborted probe reports cancelled before any fetch` |
+| 8 | `sleepTimerStore.test.ts` | עם `onEnd` מזויף, בלי `getEngine`: `onSleepEnd calls every listener`; `a removed listener is not called`; `the end calls onEnd once and then the listeners` |
 | 9 | `sections.test.ts` | `tvAudio starts collapsed`; `a search query opens every group`; `the count stays visible when collapsed` |
 | 10 | `scripts/check-pwa.cjs` | כל `shortcuts[].url` בתוך `scope`; לכל קיצור `name` |
-| 11 | `prefs.test.ts` | `recent keeps the newest first, at most 5`; `recent drops unknown ids`; `old saved data without recent loads as empty`; `recentToShow leaves out favorites` |
+| 11 | `prefs.test.ts` (גם המאגר, לא רק פונקציות טהורות) | `recent keeps the newest first, at most 5`; `recent drops unknown ids`; `old saved data without recent loads as empty`; `recentToShow leaves out favorites`; `setLastStation adds the station to recent and saves it`; `a change in recent alone notifies and saves`; `toggleFavorite keeps recent` |
 | 12 | `tvPip.test.ts` | `canPip is false without pictureInPictureEnabled`; `canPip is false for the native HLS path without the API` |
 
 שלבים 6 ו-13: אין קוד אפליקציה. ההוכחה היא `verify` והריצה ב-Actions.
@@ -147,6 +147,7 @@ D = הוחלט בתוכנית. O = פתוח, הבעלים מחליט.
 | חלון צף נסגר במעבר ללשונית הרדיו | צפוי: `Tv.tsx` יורד מהמסך. לכתוב ב-README. |
 | שורת הכפתורים בטלוויזיה צפופה ב-360 | `flex-wrap` קיים. צילום 360 הוא שער חוסם בשלב 12. |
 | הגופן המקומי מגדיל את ה-precache | תקציב: עד 150KB. `check-pwa.cjs` מדווח את הגודל. |
+| הקשה על כל השורה בטלוויזיה מפעילה וידאו בטעות (300–570MB לשעה בסלולר) | שלב 3: `Alert` אחד מעל הנגן ברשת סלולרית (`useMeteredConnection` קיים). |
 | שינוי `Prefs` מוחק מועדפים | אותו מפתח `radio-il:prefs:v1`. `parsePrefs` סלחני. בדיקה בשם. מזהי תחנות אינם משתנים. |
 
 ## 8. מחוץ לתחום
@@ -191,6 +192,12 @@ D = הוחלט בתוכנית. O = פתוח, הבעלים מחליט.
 | 10 | לחיצה ארוכה על אייקון האפליקציה. שני קיצורים מופיעים (אולי אחרי יום). כל קיצור פותח את המסך שלו. |
 | 11 | נגן תחנה שאינה במועדפים. חזור לדף הבית. התחנה מופיעה ב"האזנת לאחרונה". |
 | 12 | פתח ערוץ. לחץ "חלון צף". עבור למסך הבית של הטלפון. הווידאו ממשיך שתי דקות. דווח אם הכפתור לא מופיע. |
+| 5 | במצב טיסה: אין בקשה ל-Google, והמשקל של הגופן נראה כמו תמיד. |
+| 7 | בדף הבדיקה: התחל בדיקה. לחץ "עצור" באמצע. הדוח אינו מציג שידור מבוטל כ"נכשל". |
+| 8 | ברדיו: הפעל טיימר של 15 דקות. נעל את המסך. אחרי 16 דקות אין קול. |
+| 11 | לפני העדכון: רשום את המועדפים. אחרי העדכון: אותם מועדפים, באותו סדר. |
+| 12 | בזמן חלון צף: עבור ללשונית הרדיו. החלון נסגר, והרדיו אינו מתחיל לבד. |
+| 2 | בזמן טלוויזיה: לחץ "השהיה" בהתראה. הווידאו נעצר, הרדיו אינו מתחיל. |
 | 13 | שורת הגרסה מציגה 1.3.0. הודעת "גרסה חדשה" הופיעה פעם אחת. |
 
 ## 12. עדשות כיסוי
@@ -201,3 +208,10 @@ D = הוחלט בתוכנית. O = פתוח, הבעלים מחליט.
 | עלות נתונים | הורדה נסתרת | שלב 1 עוצר הורדה אחרי כשל. שלב 7 עוצר בדיקה. שלב 8 סוגר טלוויזיה בסוף הטיימר. שלב 9 מקטין הפעלה בטעות של ערוץ כבד. חלון צף ממשיך להוריד וידאו: כתוב ב-README. |
 | ממשק, RTL, נגישות | טוקנים, ענבר, מגע, תכונות לוגיות | כל כפתור חדש 44px לפחות. שורת טלוויזיה שלמה 72px. אין אדום: כשל ולא-מקוון ב-`Alert` ענבר. `aria-expanded` בקיפול. גלילה מכבדת `prefers-reduced-motion`. מחרוזות חדשות בעברית מופיעות בצילומים לאישור הבעלים. |
 | בעלות ושערים | קובץ אחד = סוכן אחד בגל | נקודות חמות: `TvPlayer.tsx` (1→2→12), `Tv.tsx` (3→8), `Home.tsx` (4→9→11), `vite.config.ts` (5→10), `icons.tsx` (4→12), `App.tsx` ו-`index.css` (4, 5 בלבד). לכל שלב שער חוסם בסעיף 5. |
+
+## 13. שערי התוכנית
+
+| שער | סוכן · מודל | תוצאה |
+|---|---|---|
+| שיפור | `general-purpose` לקריאה בלבד · sonnet | 6 חובה + 1 כדאי, כולם נכנסו: שמירת `recent` במאגר (11), בדיקות בלי רשת ובלי DOM (7, 8), רשימת קבצים מלאה ו-`check:pwa` (4), היסט sticky ו-ref בלי `TvPlayer.tsx` (3), ניקוי מלא בכשל (1, 2), שורות בדיקה לבעלים. הערות קטנות: `font-src data:`, סינון גופנים ב-`check-pwa.cjs`, גופן משתנה, קבצים חסרים בשלבים 12 ו-13. |
+| QA | — | ממתין |
