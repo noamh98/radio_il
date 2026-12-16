@@ -63,7 +63,7 @@ Hosting: GitHub Pages, built and deployed by `.github/workflows/deploy.yml` on p
 ### Diagnostics — `src/diagnostics/`, `src/pages/Diagnostics.tsx`
 - **Responsibility:** probe every stream of one set (`radio`, `tv`, `tv-audio`) from the phone; plain
   report with `version:` and `set:` header for the owner to paste.
-- **Depends on:** `lowestLevel.ts` (same level choice as the engine for TV audio).
+- **Depends on:** `audioRendition.ts` and `lowestLevel.ts` (same audio choice as the engine for TV audio).
 
 ### PWA shell — `vite.config.ts`, `src/components/useAppUpdate.ts`, `UpdateBanner.tsx`, `src/version.ts`
 - Precache only, `skipWaiting` + `clientsClaim`, update bar (never auto-reload), build-only CSP,
@@ -73,7 +73,7 @@ Hosting: GitHub Pages, built and deployed by `.github/workflows/deploy.yml` on p
 
 **Change together:**
 - `engine.ts` ↔ `engine.test.ts` fakes (`FakeMedia`, `FakeHls`) — the `HlsLike`/`MediaLike` interfaces.
-- `lowestLevel.ts` ↔ `browser.ts` ↔ `diagnostics/probe.ts` — one level choice for play and probe.
+- `lowestLevel.ts` ↔ `audioRendition.ts` ↔ `browser.ts` ↔ `diagnostics/probe.ts` — one audio choice for play and probe.
 - `stations.schema.ts` ↔ both JSON files ↔ `groupLabels` / category labels in the UI.
 - `TvPlayer.tsx` ↔ `mediaSession.ts` (`claimMediaSession`) ↔ engine subscription.
 

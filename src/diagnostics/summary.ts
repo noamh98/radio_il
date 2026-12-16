@@ -17,6 +17,16 @@ export type LevelInfo = {
   maxLoaded: number | null
 }
 
+/** Audio-only check: where the sound came from. */
+export type AudioProbe = {
+  /** rendition = a separate audio track played alone. muxed = the sound inside the cheapest video level. */
+  path: 'rendition' | 'muxed'
+  /** Bits per second in use. Null when not known. */
+  bitrate: number | null
+  /** Set when a separate audio track exists but did not play, so the check went back to muxed. */
+  renditionError?: string
+}
+
 export type ProbeResult = {
   stationId: string
   stationName: string
@@ -32,6 +42,8 @@ export type ProbeResult = {
   hlsjs: Outcome | null
   /** Audio-only check: the level in use. Null when the manifest never arrived. */
   level?: LevelInfo | null
+  /** Audio-only check: the audio path in use. */
+  audio?: AudioProbe
 }
 
 export type Verdict = 'plays' | 'fails'
@@ -58,6 +70,13 @@ export function levelText(level: LevelInfo | null | undefined): string {
   return `level=${level.index}/${level.count} ${picture} ${Math.round(level.bitrate / 1000)}kbps ~${mbPerHour(level.bitrate)}MB/h ${loaded}`
 }
 
+/** Short ASCII description of the audio path: `audio=rendition 128kbps ~57.6MB/h`. */
+export function audioText(audio: AudioProbe): string {
+  const cost = audio.bitrate && audio.bitrate > 0 ? `${Math.round(audio.bitrate / 1000)}kbps ~${mbPerHour(audio.bitrate)}MB/h` : 'bitrate=unknown'
+  const failed = audio.renditionError ? ` rendition=FAIL(${audio.renditionError})` : ''
+  return `audio=${audio.path} ${cost}${failed}`
+}
+
 function outcomeField(name: string, o: Outcome): string {
   return o.ok ? `${name}=ok(${o.ms}ms)` : `${name}=FAIL(${o.error ?? '?'})`
 }
@@ -73,6 +92,7 @@ export function toReport(set: CheckSet, results: ProbeResult[], userAgent: strin
     const paths = [
       r.native && outcomeField('native', r.native),
       r.hlsjs && outcomeField('hlsjs', r.hlsjs),
+      r.audio && audioText(r.audio),
       r.level !== undefined && levelText(r.level),
     ].filter(Boolean).join(' ')
     return `${verdictOf(r).toUpperCase()} | ${r.stationId} | ${r.format} | http=${r.httpStatus ?? '-'} | type=${r.contentType ?? '-'} | cors=${r.cors} | ${paths} | ${r.url}`

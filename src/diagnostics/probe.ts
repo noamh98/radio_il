@@ -1,5 +1,6 @@
 import type { Station, Stream } from '../data/stations.schema'
-import { capToCheapestLevel, lowestLevelConfig } from '../player/lowestLevel'
+import { resolveAudioRendition } from '../player/audioRendition'
+import { capToCheapestLevel, lowestLevelConfig, watchBitrate } from '../player/lowestLevel'
 import type { ProbeMode } from './sets'
 import type { LevelInfo, Outcome, ProbeResult } from './summary'
 
@@ -73,19 +74,22 @@ async function probeNative(stream: Stream): Promise<Outcome> {
   }
 }
 
-type HlsProbe = { outcome: Outcome; level: LevelInfo | null }
+type HlsProbe = { outcome: Outcome; level: LevelInfo | null; bitrate: number | null }
 
 /**
  * Plays through hls.js. With `lowest` it plays the way the radio engine plays a TV channel:
  * an audio element, held on the cheapest level, and it reports that level.
+ * `sourceUrl` replaces the stream address: the separate audio track of the channel.
  */
-async function probeHlsJs(stream: Stream, lowest: boolean): Promise<HlsProbe> {
+async function probeHlsJs(stream: Stream, lowest: boolean, sourceUrl: string = stream.url): Promise<HlsProbe> {
   const { default: Hls } = await import('hls.js')
-  if (!Hls.isSupported()) return { outcome: { ok: false, ms: null, error: 'hlsjs-unsupported' }, level: null }
+  if (!Hls.isSupported()) return { outcome: { ok: false, ms: null, error: 'hlsjs-unsupported' }, level: null, bitrate: null }
   const el = newMediaElement(lowest ? 'audio' : 'video')
   const hls = new Hls(lowest ? lowestLevelConfig : {})
   let level: LevelInfo | null = null
+  let bitrate: number | null = null
   if (lowest) {
+    watchBitrate(Hls, hls, (value) => (bitrate = value))
     capToCheapestLevel(Hls, hls, (index, levels) => {
       const picked = levels[index]
       const hasVideo = Boolean(picked.videoCodec)
@@ -100,10 +104,10 @@ async function probeHlsJs(stream: Stream, lowest: boolean): Promise<HlsProbe> {
       hls.on(Hls.Events.ERROR, (_event, data) => {
         if (data.fatal) fail(`${data.type}:${data.details}`)
       })
-      hls.loadSource(stream.url)
+      hls.loadSource(sourceUrl)
       hls.attachMedia(el)
     })
-    return { outcome, level }
+    return { outcome, level, bitrate }
   } finally {
     hls.destroy()
     releaseMediaElement(el)
@@ -114,8 +118,18 @@ export async function probeStream(station: Station, stream: Stream, mode: ProbeM
   const headers = await probeHeaders(stream.url)
   const base = { stationId: station.id, stationName: station.name, url: stream.url, format: stream.format, ...headers }
   if (mode === 'audio-lowest') {
-    const { outcome, level } = await probeHlsJs(stream, true)
-    return { ...base, native: null, hlsjs: outcome, level }
+    // The same choice as the radio engine: a separate audio track alone, otherwise the cheapest level.
+    const rendition = await resolveAudioRendition(stream.url)
+    let renditionError: string | undefined
+    if (rendition) {
+      const alone = await probeHlsJs(stream, true, rendition.url)
+      if (alone.outcome.ok) {
+        return { ...base, native: null, hlsjs: alone.outcome, audio: { path: 'rendition', bitrate: rendition.bitrate ?? alone.bitrate } }
+      }
+      renditionError = alone.outcome.error ?? 'unknown'
+    }
+    const { outcome, level, bitrate } = await probeHlsJs(stream, true)
+    return { ...base, native: null, hlsjs: outcome, level, audio: { path: 'muxed', bitrate, ...(renditionError ? { renditionError } : {}) } }
   }
   const native = await probeNative(stream)
   const hlsjs = stream.format === 'hls' ? (await probeHlsJs(stream, false)).outcome : null

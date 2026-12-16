@@ -1,4 +1,5 @@
 import type { Station } from '../data/stations.schema'
+import type { AudioPath, AudioRendition } from './audioRendition'
 
 export type PlayerState = 'idle' | 'loading' | 'playing' | 'paused' | 'reconnecting' | 'failed'
 
@@ -7,6 +8,13 @@ export type Snapshot = {
   station: Station | null
   /** Short technical reason for the last failure. Shown only in diagnostics, never as UI copy. */
   lastError: string | null
+}
+
+/** How the sound of a TV channel is loaded now, and what it costs. Null for a radio station. */
+export type AudioInfo = {
+  path: AudioPath
+  /** Bits per second. Null until it is known. */
+  bitrate: number | null
 }
 
 /** The part of HTMLMediaElement the engine uses. Tests pass a fake. */
@@ -25,6 +33,8 @@ export interface HlsLike {
   loadSource(url: string): void
   attachMedia(media: MediaLike): void
   onFatal(callback: (reason: string) => void): void
+  /** Reports the bitrate in use: the declared one, or a measured one when the playlist declares none. */
+  onBitrate?(callback: (bitrate: number) => void): void
   destroy(): void
 }
 
@@ -58,6 +68,8 @@ export type EngineDeps = {
   media: MediaLike
   /** Null when hls.js cannot run in this browser. */
   createHls: (options: HlsOptions) => Promise<HlsLike | null>
+  /** Finds the separate audio track of a TV channel. Null when there is none or the playlist cannot be read. */
+  resolveAudioRendition?: (masterUrl: string) => Promise<AudioRendition | null>
   now: () => number
   setTimeout: (fn: () => void, ms: number) => number
   clearTimeout: (id: number) => void
@@ -78,6 +90,12 @@ export const TEARDOWN_AFTER_PAUSE_MS = 60000
 export class PlayerEngine {
   private snapshot: Snapshot = { state: 'idle', station: null, lastError: null }
   private listeners = new Set<() => void>()
+  private audioInfo: AudioInfo | null = null
+  private audioListeners = new Set<() => void>()
+  /** The stream whose separate audio track is loading or playing now. */
+  private renditionOf: string | null = null
+  /** Streams whose separate audio track did not start: they play the old way until the next tap. */
+  private renditionFailed = new Set<string>()
   private streamIndex = 0
   private attempt = 0
   private stateSince = 0
@@ -110,8 +128,17 @@ export class PlayerEngine {
     return () => this.listeners.delete(listener)
   }
 
+  /** A small store beside the snapshot: the audio path and bitrate of a TV channel. */
+  getAudioInfo = (): AudioInfo | null => this.audioInfo
+
+  subscribeAudio = (listener: () => void): (() => void) => {
+    this.audioListeners.add(listener)
+    return () => this.audioListeners.delete(listener)
+  }
+
   play(station: Station): void {
     this.clearTimers()
+    this.renditionFailed.clear() // a new tap may try the separate audio track again
     this.attempt = 0
     this.streamIndex = 0
     this.set({ station, lastError: null })
@@ -144,6 +171,7 @@ export class PlayerEngine {
     this.generation += 1
     this.clearTimers()
     this.release()
+    this.setAudioInfo(null)
     this.set({ state: 'idle', station: null, lastError: null })
   }
 
@@ -158,6 +186,7 @@ export class PlayerEngine {
     const stream = station.streams[this.streamIndex]
     const generation = ++this.generation
     this.release()
+    this.setAudioInfo(null)
     this.set({ state: 'loading' })
     this.stateSince = this.deps.now() // also when the state was already 'loading'
     this.startWatchdog()
@@ -168,7 +197,11 @@ export class PlayerEngine {
     // Audio of a TV channel always prefers hls.js: only hls.js can be told to skip the HD picture.
     let useNative = stream.format !== 'hls' || (nativeHls && !audioOnly)
     if (!useNative) {
-      const hls = await this.deps.createHls({ lowestLevel: audioOnly })
+      // The master playlist is read while hls.js loads, so the step adds no wait of its own.
+      const [hls, rendition] = await Promise.all([
+        this.deps.createHls({ lowestLevel: audioOnly }),
+        audioOnly && !this.renditionFailed.has(stream.url) ? this.findRendition(stream.url) : null,
+      ])
       if (generation !== this.generation) {
         hls?.destroy()
         return
@@ -178,7 +211,18 @@ export class PlayerEngine {
         hls.onFatal((reason) => {
           if (generation === this.generation) this.fail(reason)
         })
-        hls.loadSource(stream.url)
+        if (audioOnly) {
+          const declared = rendition?.bitrate ?? null
+          this.renditionOf = rendition ? stream.url : null
+          this.setAudioInfo({ path: rendition ? 'audio-rendition' : 'lowest-level', bitrate: declared })
+          if (generation !== this.generation) return
+          hls.onBitrate?.((bitrate) => {
+            if (generation !== this.generation || declared !== null || !this.audioInfo) return
+            this.setAudioInfo({ ...this.audioInfo, bitrate })
+          })
+        }
+        // A separate audio track is a normal media playlist: played alone, no picture is downloaded.
+        hls.loadSource(rendition?.url ?? stream.url)
         hls.attachMedia(media)
         if (generation !== this.generation) return
       } else if (nativeHls) {
@@ -199,6 +243,15 @@ export class PlayerEngine {
       else if (e instanceof Error && e.name === 'AbortError') return
       else this.fail(e instanceof Error ? e.name : 'play-rejected')
     })
+  }
+
+  /** Never rejects: without a separate audio track the stream plays on its cheapest level. */
+  private async findRendition(url: string): Promise<AudioRendition | null> {
+    try {
+      return (await this.deps.resolveAudioRendition?.(url)) ?? null
+    } catch {
+      return null
+    }
   }
 
   private canPlayHlsNatively(): boolean {
@@ -244,6 +297,13 @@ export class PlayerEngine {
     this.stopWatchdog()
     this.set({ lastError: reason })
 
+    // The separate audio track never started: play the same stream the old way, at once.
+    if (this.renditionOf !== null && state === 'loading') {
+      this.renditionFailed.add(this.renditionOf)
+      void this.connect()
+      return
+    }
+
     if (this.streamIndex < station.streams.length - 1) {
       this.streamIndex += 1
       void this.connect()
@@ -287,6 +347,7 @@ export class PlayerEngine {
   private release(): void {
     this.hls?.destroy()
     this.hls = null
+    this.renditionOf = null
     const m = this.deps.media
     this.selfPausing = true
     m.pause()
@@ -301,6 +362,13 @@ export class PlayerEngine {
     if (this.teardownTimer !== null) this.deps.clearTimeout(this.teardownTimer)
     this.retryTimer = null
     this.teardownTimer = null
+  }
+
+  private setAudioInfo(next: AudioInfo | null): void {
+    const prev = this.audioInfo
+    if (prev === next || (prev && next && prev.path === next.path && prev.bitrate === next.bitrate)) return
+    this.audioInfo = next
+    this.audioListeners.forEach((l) => l())
   }
 
   private set(patch: Partial<Snapshot>): void {

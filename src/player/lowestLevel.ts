@@ -31,3 +31,32 @@ export function capToCheapestLevel(
     onPick?.(index, data.levels)
   })
 }
+
+/** Fragments that a measured bitrate is taken from. Enough for a stable number, then the measuring stops. */
+const MEASURED_FRAGMENTS = 3
+
+/**
+ * Reports the bitrate of the level in use. A media playlist played alone (a separate audio track)
+ * declares no bitrate: then the bitrate is measured from the first fragments (bytes / seconds).
+ */
+export function watchBitrate(HlsClass: typeof Hls, hls: Hls, onBitrate: (bitrate: number) => void): void {
+  let declared = false
+  let bytes = 0
+  let seconds = 0
+  let count = 0
+  hls.on(HlsClass.Events.MANIFEST_PARSED, (_event, data) => {
+    const bitrate = data.levels[cheapestLevelIndex(data.levels)]?.bitrate ?? 0
+    if (bitrate > 0) {
+      declared = true
+      onBitrate(bitrate)
+    }
+  })
+  hls.on(HlsClass.Events.FRAG_LOADED, (_event, data) => {
+    if (declared || count >= MEASURED_FRAGMENTS) return
+    if (data.frag.sn === 'initSegment' || !(data.frag.duration > 0)) return
+    bytes += data.payload.byteLength
+    seconds += data.frag.duration
+    count += 1
+    onBitrate(Math.round((bytes * 8) / seconds))
+  })
+}

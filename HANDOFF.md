@@ -4,7 +4,7 @@
 > radio, free TV channels, and the sound of every TV channel as radio.
 > **Stack:** Vite + React 19 + TypeScript + Tailwind v4 + hls.js, PWA, no server | **Language:** English
 > code / Hebrew RTL UI
-> **Live:** https://noamh98.github.io/radio_il/ · **Version:** 1.1.0 · **Last updated:** 2026-12-16
+> **Live:** https://noamh98.github.io/radio_il/ · **Version:** 1.2.0 · **Last updated:** 2026-12-16
 
 ---
 
@@ -14,8 +14,10 @@
   radio 47/47, TV 39/39, TV-as-audio 39/39 streams play.
 - Open owner reports / questions:
   - Kan 11 stuttered every few seconds before 1.1.0 (TV moved to hls.js-first). Not re-tested yet.
-  - TV-as-audio downloads the lowest *video* level on 37 of 39 channels: ~300–570 MB per hour.
-    Only `reality-13` and `vacation-13` have an audio-only level. No data-cost hint in the UI yet.
+  - TV-as-audio downloaded the lowest *video* level on 37 of 39 channels: ~300–570 MB per hour.
+    1.2.0 plays a separate audio track alone when the master playlist has one, and shows the data cost
+    and a cellular notice in the full player. Not proven on the phone yet: the owner must run the
+    "TV as audio" check and send the report (`audio=rendition` / `audio=muxed` per channel).
   - Background-playback checklist (plan, section 6, phase 3) not run on the phone yet.
 - Decisions on record (plan section 2/2a): own site (PWA), public repo and site, FreeTV streams for free
   channels (personal use), no paid channels (Sport 5, One — refused twice, owner informed).
@@ -63,7 +65,8 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
 | `vite.config.ts` CSP | dev server | The CSP is build-only; adding it to `index.html` breaks `npm run dev`. |
 | `stations.json` / `tv.json` | ids | Ids are favorites keys in the owner's localStorage. Renaming an id silently drops a favorite. |
 | `tv.json` | derived `-audio` entries | Every TV channel with a stream becomes a radio entry. Do not add `-audio` entries by hand. |
-| `lowestLevel.ts` | diagnostics probe | Shared by the engine and the `tv-audio` probe: a change shifts both data use and the report. |
+| `lowestLevel.ts`, `audioRendition.ts` | diagnostics probe | Shared by the engine and the `tv-audio` probe: a change shifts both data use and the report. |
+| `engine.ts` snapshot | `getAudioInfo` store | Audio path and bitrate live beside the snapshot (own listeners), so a bitrate report does not wake Media Session or prefs. |
 | Deploy | `github-pages` environment | Only `main` may deploy. Repo settings cannot be changed from an agent session (proxy refuses). |
 
 ## Non-obvious rules
@@ -92,5 +95,7 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
   quality menu, 3 check sets, version line, update banner, Hebrew-only hooks.
 - Changed: TV is hls.js-first (owner report: Kan 11 stutter); Kan radio HLS fallbacks removed (failed on phone).
 - Watch out: TV-as-audio data cost (~300–570 MB/h); background-playback checklist still owed.
+- Added (1.2.0): TV audio plays the separate audio track of the master playlist when there is one;
+  data-cost line and cellular notice in the full player; `audio=` field in the TV-as-audio report.
 - Added: AI tooling — AGENTS.md (single source), HANDOFF/ARCHITECTURE/MAP, 5 hooks with self-tests,
   5 agents, 4 skills, `/publish` and `/phone-report`. Hebrew check now judges the last message only.

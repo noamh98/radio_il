@@ -1,6 +1,7 @@
 import { radioStations } from '../data'
 import { PlayerEngine, type HlsLike, type HlsOptions, type MediaLike } from './engine'
-import { capToCheapestLevel, lowestLevelConfig } from './lowestLevel'
+import { resolveAudioRendition } from './audioRendition'
+import { capToCheapestLevel, lowestLevelConfig, watchBitrate } from './lowestLevel'
 import { attachMediaSession } from './mediaSession'
 import { neighbor } from './neighbors'
 import { orderStations, prefsStore } from '../state/prefs'
@@ -17,6 +18,7 @@ async function createHls({ lowestLevel }: HlsOptions): Promise<HlsLike | null> {
       hls.on(Hls.Events.ERROR, (_event, data) => {
         if (data.fatal) callback(`${data.type}:${data.details}`)
       }),
+    onBitrate: (callback) => watchBitrate(Hls, hls, callback),
     destroy: () => hls.destroy(),
   }
 }
@@ -28,6 +30,7 @@ export function createBrowserEngine(): PlayerEngine {
   const engine = new PlayerEngine({
     media: audio as MediaLike,
     createHls,
+    resolveAudioRendition: (url) => resolveAudioRendition(url),
     now: () => Date.now(),
     setTimeout: (fn, ms) => window.setTimeout(fn, ms),
     clearTimeout: (id) => window.clearTimeout(id),

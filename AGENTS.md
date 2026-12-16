@@ -42,8 +42,12 @@ Pages. The `github-pages` environment allows `main` only. The site is public; th
   stalls and load timeouts. A `generation` counter drops events from an old connection — any new async
   step must check it. Pause closes the connection after 60 s; resume always reconnects (live edge).
   All browser objects are injected (`EngineDeps`), so tests use fakes; `browser.ts` builds the real one.
-- **HLS choice**: radio HLS is native-first. `audioOnly` HLS always uses hls.js and is capped to the
-  cheapest level (`lowestLevel.ts`, shared with the diagnostics probe). TV (`TvPlayer.tsx`) is
+- **HLS choice**: radio HLS is native-first. `audioOnly` HLS always uses hls.js. The engine first reads
+  the master playlist (`audioRendition.ts`, 5 s limit, same `generation` rule): a separate audio track
+  (`#EXT-X-MEDIA:TYPE=AUDIO` with a URI) is played alone, so no picture is downloaded; otherwise, or on
+  any failure of that step, the stream is capped to the cheapest level (`lowestLevel.ts`). Both are shared
+  with the diagnostics probe. The path and bitrate are a small store beside the snapshot
+  (`engine.getAudioInfo`, `useAudioInfo`); `NowPlaying` shows the data cost and a cellular notice (`dataCost.ts`). TV (`TvPlayer.tsx`) is
   hls.js-first with a larger live buffer, one media/network recovery attempt, and a quality menu
   (`tvQuality.ts`; the choice is saved as a height, not an index).
 - **Media Session** (`mediaSession.ts`): lock-screen controls drive the radio engine. While a TV channel

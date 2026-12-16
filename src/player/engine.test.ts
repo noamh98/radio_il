@@ -11,6 +11,7 @@ import {
   type HlsOptions,
   type MediaLike,
 } from './engine'
+import type { AudioRendition } from './audioRendition'
 
 class FakeMedia extends EventTarget implements MediaLike {
   src = ''
@@ -52,6 +53,10 @@ class FakeHls implements HlsLike {
   onFatal(cb: (reason: string) => void) {
     this.fatal = cb
   }
+  bitrate: (bitrate: number) => void = () => {}
+  onBitrate(cb: (bitrate: number) => void) {
+    this.bitrate = cb
+  }
   destroy() {
     this.destroyed = true
   }
@@ -79,6 +84,8 @@ let hlsInstances: FakeHls[]
 let hlsSupported: boolean
 let hlsRequests: HlsOptions[]
 let engine: PlayerEngine
+let resolveRendition: (url: string) => Promise<AudioRendition | null>
+let renditionRequests: string[]
 
 const flush = () => vi.advanceTimersByTimeAsync(0)
 
@@ -88,7 +95,13 @@ beforeEach(() => {
   hlsInstances = []
   hlsSupported = true
   hlsRequests = []
+  renditionRequests = []
+  resolveRendition = async () => null
   engine = new PlayerEngine({
+    resolveAudioRendition: (url) => {
+      renditionRequests.push(url)
+      return resolveRendition(url)
+    },
     media,
     createHls: async (options) => {
       hlsRequests.push(options)
@@ -480,6 +493,139 @@ describe('engine tv audio (audioOnly hls)', () => {
     await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0])
     expect(hlsInstances).toHaveLength(2)
     expect(hlsInstances[1].options).toEqual({ lowestLevel: true })
+  })
+})
+
+describe('engine tv audio: separate audio track', () => {
+  const MASTER = 'https://tv.example/playlist.m3u8'
+  const AUDIO = 'https://tv.example/audio/aac.m3u8'
+
+  it('loads the separate audio track instead of the master playlist', async () => {
+    resolveRendition = async () => ({ url: AUDIO, bitrate: 128_000 })
+    engine.play(tvAudioStation)
+    await flush()
+    expect(renditionRequests).toEqual([MASTER])
+    expect(hlsInstances).toHaveLength(1)
+    expect(hlsInstances[0].source).toBe(AUDIO)
+    expect(engine.getAudioInfo()).toEqual({ path: 'audio-rendition', bitrate: 128_000 })
+    media.emit('playing')
+    expect(engine.getSnapshot().state).toBe('playing')
+  })
+
+  it('without a separate audio track it plays the master on the cheapest level, as before', async () => {
+    engine.play(tvAudioStation)
+    await flush()
+    expect(hlsInstances[0].source).toBe(MASTER)
+    expect(hlsInstances[0].options).toEqual({ lowestLevel: true })
+    expect(engine.getAudioInfo()).toEqual({ path: 'lowest-level', bitrate: null })
+    hlsInstances[0].bitrate(650_000)
+    expect(engine.getAudioInfo()).toEqual({ path: 'lowest-level', bitrate: 650_000 })
+  })
+
+  it('a resolver that throws never fails the stream', async () => {
+    resolveRendition = () => Promise.reject(new Error('cors'))
+    engine.play(tvAudioStation)
+    await flush()
+    expect(hlsInstances[0].source).toBe(MASTER)
+    expect(engine.getSnapshot().state).toBe('loading')
+    expect(engine.getSnapshot().lastError).toBeNull()
+  })
+
+  it('a radio stream never asks for a separate audio track', async () => {
+    engine.play(hlsStation)
+    await flush()
+    engine.play(twoStreams)
+    await flush()
+    expect(renditionRequests).toEqual([])
+    expect(engine.getAudioInfo()).toBeNull()
+  })
+
+  it('a pause while the master playlist is read stops the connection (generation)', async () => {
+    let finish: (r: AudioRendition | null) => void = () => {}
+    resolveRendition = () => new Promise((resolve) => (finish = resolve))
+    engine.play(tvAudioStation)
+    await flush()
+    engine.pause()
+    finish({ url: AUDIO, bitrate: null })
+    await flush()
+    expect(engine.getSnapshot().state).toBe('paused')
+    expect(hlsInstances.every((h) => h.destroyed && h.source === '')).toBe(true)
+    expect(media.playCalls).toBe(0)
+    expect(engine.getAudioInfo()).toBeNull()
+  })
+
+  it('a switch of station while the master playlist is read plays only the new station', async () => {
+    let finish: (r: AudioRendition | null) => void = () => {}
+    resolveRendition = () => new Promise((resolve) => (finish = resolve))
+    engine.play(tvAudioStation)
+    await flush()
+    engine.play(twoStreams)
+    finish({ url: AUDIO, bitrate: null })
+    await flush()
+    expect(media.src).toBe('https://one.example/live.mp3')
+    expect(hlsInstances.every((h) => h.destroyed && h.source === '')).toBe(true)
+    expect(engine.getAudioInfo()).toBeNull()
+  })
+
+  it('a separate audio track that does not start falls back to the cheapest level at once', async () => {
+    resolveRendition = async () => ({ url: AUDIO, bitrate: null })
+    engine.play(tvAudioStation)
+    await flush()
+    hlsInstances[0].fatal('networkError:levelLoadError')
+    await flush()
+    expect(engine.getSnapshot().state).toBe('loading') // no retry delay was spent
+    expect(hlsInstances).toHaveLength(2)
+    expect(hlsInstances[0].destroyed).toBe(true)
+    expect(hlsInstances[1].source).toBe(MASTER)
+    expect(engine.getAudioInfo()?.path).toBe('lowest-level')
+    // The next automatic retry stays on the old way; a new tap tries the audio track again.
+    hlsInstances[1].fatal('networkError:manifestLoadError')
+    await flush()
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0])
+    expect(hlsInstances[2].source).toBe(MASTER)
+    engine.play(tvAudioStation)
+    await flush()
+    expect(hlsInstances[3].source).toBe(AUDIO)
+  })
+
+  it('a failure after the audio track played reconnects to the audio track', async () => {
+    resolveRendition = async () => ({ url: AUDIO, bitrate: null })
+    engine.play(tvAudioStation)
+    await flush()
+    media.emit('playing')
+    hlsInstances[0].fatal('networkError:fragLoadError')
+    await flush()
+    expect(engine.getSnapshot().state).toBe('reconnecting')
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0])
+    expect(hlsInstances[1].source).toBe(AUDIO)
+  })
+
+  it('takes a measured bitrate only when the playlist declares none', async () => {
+    resolveRendition = async () => ({ url: AUDIO, bitrate: null })
+    const seen: (number | null | undefined)[] = []
+    engine.subscribeAudio(() => seen.push(engine.getAudioInfo()?.bitrate))
+    engine.play(tvAudioStation)
+    await flush()
+    hlsInstances[0].bitrate(131_000)
+    hlsInstances[0].bitrate(131_000) // the same value does not notify again
+    expect(engine.getAudioInfo()).toEqual({ path: 'audio-rendition', bitrate: 131_000 })
+    expect(seen).toEqual([null, 131_000])
+
+    resolveRendition = async () => ({ url: AUDIO, bitrate: 96_000 })
+    engine.play(tvAudioStation)
+    await flush()
+    hlsInstances[0].bitrate(999_000) // a late report of the old connection
+    hlsInstances[1].bitrate(140_000)
+    expect(engine.getAudioInfo()).toEqual({ path: 'audio-rendition', bitrate: 96_000 })
+  })
+
+  it('stop clears the audio info, and the snapshot shape is unchanged', async () => {
+    resolveRendition = async () => ({ url: AUDIO, bitrate: 96_000 })
+    engine.play(tvAudioStation)
+    await flush()
+    engine.stop()
+    expect(engine.getAudioInfo()).toBeNull()
+    expect(engine.getSnapshot()).toEqual({ state: 'idle', station: null, lastError: null })
   })
 })
 

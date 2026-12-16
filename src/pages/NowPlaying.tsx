@@ -8,13 +8,17 @@ import { SleepTimerButton } from '../components/SleepTimerButton'
 import { StarButton } from '../components/StarButton'
 import { StationBadge } from '../components/StationBadge'
 import { StatusChip } from '../components/StatusChip'
+import { mbPerHourRounded, shouldWarnCellular, showsDataCost } from '../player/dataCost'
 import { neighbor } from '../player/neighbors'
-import { getEngine, usePlayer } from '../player/usePlayer'
+import { useMeteredConnection } from '../player/useMeteredConnection'
+import { getEngine, useAudioInfo, usePlayer } from '../player/usePlayer'
 import { orderStations, prefsStore, usePrefs } from '../state/prefs'
 
 export default function NowPlaying() {
   const { state, station } = usePlayer()
   const { favorites } = usePrefs()
+  const audioInfo = useAudioInfo()
+  const metered = useMeteredConnection()
   const stationId = station?.id
   useEffect(() => {
     if (stationId) prefsStore.setLastStation(stationId)
@@ -32,6 +36,7 @@ export default function NowPlaying() {
   }
 
   const engine = getEngine()
+  const dataCost = showsDataCost(station, state) ? mbPerHourRounded(audioInfo?.bitrate) : null
   const go = (step: 1 | -1) => engine.play(neighbor(orderStations(radioStations, favorites), station, step))
 
   return (
@@ -53,6 +58,12 @@ export default function NowPlaying() {
         <div aria-live="polite">
           <StatusChip state={state} />
         </div>
+        {dataCost !== null && (
+          <p className="text-center text-sm text-muted">
+            צריכת נתונים: כ-<span dir="ltr">{dataCost}</span> מגה-בייט לשעה
+            {audioInfo?.path === 'audio-rendition' && ' · שמע בלבד'}
+          </p>
+        )}
       </main>
 
       <footer className="flex flex-col gap-5 px-6 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
@@ -70,6 +81,9 @@ export default function NowPlaying() {
 
         <SleepTimerButton />
 
+        {shouldWarnCellular(station, state, metered) && (
+          <Alert>אתה ברשת סלולרית. שמע של ערוץ טלוויזיה צורך הרבה נתונים.</Alert>
+        )}
         {state === 'reconnecting' && <Alert>החיבור נקטע. מנסה להתחבר שוב.</Alert>}
         {state === 'failed' && (
           <Alert

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkSets } from './sets'
-import { countPlaying, levelText, mbPerHour, reportHeader, toReport, verdictOf, type LevelInfo, type ProbeResult } from './summary'
+import { audioText, countPlaying, levelText, mbPerHour, reportHeader, toReport, verdictOf, type LevelInfo, type ProbeResult } from './summary'
 
 const base: ProbeResult = {
   stationId: 's', stationName: 'S', url: 'https://a.example/s', format: 'hls',
@@ -55,6 +55,26 @@ describe('diagnostics summary', () => {
   })
   it('a radio or tv report line has no level field', () => {
     expect(toReport('tv', [base], 'UA', 'o')).not.toContain('level=')
+    expect(toReport('tv', [base], 'UA', 'o')).not.toContain('audio=')
+  })
+  it('describes the audio path: rendition or muxed, with the bitrate or unknown', () => {
+    expect(audioText({ path: 'rendition', bitrate: 128000 })).toBe('audio=rendition 128kbps ~57.6MB/h')
+    expect(audioText({ path: 'rendition', bitrate: null })).toBe('audio=rendition bitrate=unknown')
+    expect(audioText({ path: 'muxed', bitrate: 650000 })).toBe('audio=muxed 650kbps ~292.5MB/h')
+    expect(audioText({ path: 'muxed', bitrate: 0 })).toBe('audio=muxed bitrate=unknown')
+    expect(audioText({ path: 'muxed', bitrate: 650000, renditionError: 'timeout' }))
+      .toBe('audio=muxed 650kbps ~292.5MB/h rendition=FAIL(timeout)')
+  })
+  it('a tv-audio line on a separate audio track has the audio field and no level field', () => {
+    const r: ProbeResult = { ...base, native: null, hlsjs: { ok: true, ms: 640 }, audio: { path: 'rendition', bitrate: 96000 } }
+    const line = toReport('tv-audio', [r], 'UA', 'o').split('\n')[4]
+    expect(line).toContain('| hlsjs=ok(640ms) audio=rendition 96kbps ~43.2MB/h |')
+    expect(line).not.toContain('level=')
+  })
+  it('a tv-audio line on the muxed path has the audio field and then the level field', () => {
+    const r: ProbeResult = { ...base, native: null, hlsjs: { ok: true, ms: 700 }, level, audio: { path: 'muxed', bitrate: 350000 } }
+    expect(toReport('tv-audio', [r], 'UA', 'o').split('\n')[4])
+      .toContain('hlsjs=ok(700ms) audio=muxed 350kbps ~157.5MB/h level=0/4 240p 350kbps ~157.5MB/h loaded<=0')
   })
   it('converts a bitrate to megabytes per hour', () => {
     expect(mbPerHour(128000)).toBe(57.6)

@@ -19,7 +19,7 @@ description: Use when touching playback — src/player/* (engine, browser wiring
 | Case | Path |
 |---|---|
 | Radio HLS | native if `canPlayType('application/vnd.apple.mpegurl')`, else hls.js |
-| TV audio (`audioOnly`) | hls.js always; `lowestLevel.ts` caps to the cheapest level (audio-only level first) |
+| TV audio (`audioOnly`) | hls.js always; a separate audio track of the master is played alone (`audioRendition.ts`); else `lowestLevel.ts` caps to the cheapest level (audio-only level first). A track that never starts falls back at once. |
 | TV video | hls.js first (live buffer: `liveSyncDurationCount 4`, `maxBufferLength 30`), native only without MSE |
 
 ## Radio ↔ TV ↔ lock screen

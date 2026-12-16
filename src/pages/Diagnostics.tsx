@@ -5,7 +5,7 @@ import { BackIcon } from '../components/icons'
 import { VersionTag } from '../components/VersionTag'
 import { versionLine } from '../version'
 import { checkSetLabels, checkSets, probeModeOf, targetsFor, type CheckSet } from '../diagnostics/sets'
-import { countPlaying, mbPerHour, toReport, verdictOf, type LevelInfo, type Outcome, type ProbeResult } from '../diagnostics/summary'
+import { countPlaying, mbPerHour, toReport, verdictOf, type AudioProbe, type LevelInfo, type Outcome, type ProbeResult } from '../diagnostics/summary'
 
 const targets: Record<CheckSet, ReturnType<typeof targetsFor>> = {
   radio: targetsFor('radio', radioStations, tvChannels),
@@ -16,7 +16,7 @@ const targets: Record<CheckSet, ReturnType<typeof targetsFor>> = {
 const setNotes: Record<CheckSet, string> = {
   radio: 'תחנות הרדיו בלבד.',
   tv: 'ערוצי הטלוויזיה, עם תמונה.',
-  'tv-audio': 'ערוצי הטלוויזיה כמו שהרדיו מנגן אותם: שמע בלבד, באיכות הנמוכה ביותר.',
+  'tv-audio': 'ערוצי הטלוויזיה כמו שהרדיו מנגן אותם: ערוץ שמע נפרד כשיש, אחרת האיכות הנמוכה ביותר.',
 }
 
 function outcomeText(o: Outcome | null): string {
@@ -29,6 +29,20 @@ function LevelLine({ level }: { level: LevelInfo | null }) {
   return (
     <dd dir="ltr" className="text-end">
       {level.index + 1}/{level.count} · {level.hasVideo ? `${level.height ?? '?'}p` : 'audio'} · {Math.round(level.bitrate / 1000)} kbps · ~{mbPerHour(level.bitrate)} MB/h
+    </dd>
+  )
+}
+
+function AudioLine({ audio }: { audio: AudioProbe }) {
+  return (
+    <dd>
+      {audio.path === 'rendition' ? 'ערוץ שמע נפרד' : 'בתוך הווידאו'}
+      {audio.bitrate !== null && audio.bitrate > 0 && (
+        <>
+          {' · '}
+          <span dir="ltr">{Math.round(audio.bitrate / 1000)} kbps · ~{mbPerHour(audio.bitrate)} MB/h</span>
+        </>
+      )}
     </dd>
   )
 }
@@ -176,6 +190,12 @@ export default function Diagnostics() {
                   <>
                     <dt>hls.js</dt>
                     <dd>{outcomeText(r.hlsjs)}</dd>
+                  </>
+                )}
+                {r.audio && (
+                  <>
+                    <dt>מקור השמע</dt>
+                    <AudioLine audio={r.audio} />
                   </>
                 )}
                 {r.level !== undefined && (
