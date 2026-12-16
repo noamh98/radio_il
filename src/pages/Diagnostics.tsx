@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { radioStations, tvChannels } from '../data'
-import { probeStream } from '../diagnostics/probe'
+import { isCancelled, probeStream } from '../diagnostics/probe'
 import { BackIcon } from '../components/icons'
 import { VersionTag } from '../components/VersionTag'
 import { versionLine } from '../version'
@@ -55,15 +55,13 @@ export default function Diagnostics() {
   const [running, setRunning] = useState(false)
   const [current, setCurrent] = useState('')
   const [copied, setCopied] = useState(false)
-  const cancelled = useRef(false)
+  const controller = useRef<AbortController | null>(null)
 
   const list = targets[set]
   const report = `version: ${versionLine}\n` + toReport(set, results, navigator.userAgent, location.origin)
 
   // Leaving the page stops a running check: its probes must not keep loading streams.
-  useEffect(() => () => {
-    cancelled.current = true
-  }, [])
+  useEffect(() => () => controller.current?.abort('unmounted'), [])
 
   function choose(next: CheckSet) {
     if (running || next === set) return
@@ -73,17 +71,21 @@ export default function Diagnostics() {
   }
 
   async function run() {
-    cancelled.current = false
+    const ctl = new AbortController()
+    controller.current = ctl
     setRunning(true)
     setCopied(false)
     setResults([])
     // One stream at a time: parallel playback would distort the timings.
     for (const { station, stream } of list) {
-      if (cancelled.current) break
+      if (ctl.signal.aborted) break
       setCurrent(station.name)
-      const result = await probeStream(station, stream, probeModeOf[set])
+      const result = await probeStream(station, stream, probeModeOf[set], ctl.signal)
+      if (isCancelled(result) || ctl.signal.aborted) break // a stopped probe is not a failed stream
       setResults((prev) => [...prev, result])
     }
+    if (controller.current === ctl) controller.current = null
+    if (ctl.signal.reason === 'unmounted') return
     setCurrent('')
     setRunning(false)
   }
@@ -138,7 +140,7 @@ export default function Diagnostics() {
           {running ? 'בודק…' : `בדיקת ${checkSetLabels[set]}`}
         </button>
         {running && (
-          <button type="button" onClick={() => (cancelled.current = true)} className={secondaryButton}>
+          <button type="button" onClick={() => controller.current?.abort()} className={secondaryButton}>
             עצור
           </button>
         )}

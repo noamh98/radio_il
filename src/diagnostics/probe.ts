@@ -8,9 +8,11 @@ const PLAY_TIMEOUT_MS = 15000
 const FETCH_TIMEOUT_MS = 8000
 
 /** Reads the status and content type. A refusal means CORS or network: the browser does not say which. */
-async function probeHeaders(url: string): Promise<Pick<ProbeResult, 'httpStatus' | 'contentType' | 'cors'>> {
+async function probeHeaders(url: string, signal: AbortSignal): Promise<Pick<ProbeResult, 'httpStatus' | 'contentType' | 'cors'>> {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS)
+  const onAbort = () => controller.abort()
+  signal.addEventListener('abort', onAbort)
   try {
     const res = await fetch(url, { mode: 'cors', cache: 'no-store', signal: controller.signal })
     return { httpStatus: res.status, contentType: res.headers.get('content-type'), cors: 'ok' }
@@ -18,6 +20,7 @@ async function probeHeaders(url: string): Promise<Pick<ProbeResult, 'httpStatus'
     return { httpStatus: null, contentType: null, cors: 'blocked' }
   } finally {
     clearTimeout(timer)
+    signal.removeEventListener('abort', onAbort)
     controller.abort() // a live stream never ends: stop the download
   }
 }
@@ -36,8 +39,22 @@ function releaseMediaElement(el: HTMLMediaElement): void {
   el.load()
 }
 
-/** Resolves when the playback position really advances, not just on the `playing` event. */
-function waitForPlayback(el: HTMLMediaElement, onFatal: (fail: (reason: string) => void) => void): Promise<Outcome> {
+/** The run was stopped (the owner pressed stop, or left the page). Never part of a report. */
+export type ProbeCancelled = { cancelled: true }
+export const CANCELLED_ERROR = 'cancelled'
+export function isCancelled(r: ProbeResult | ProbeCancelled): r is ProbeCancelled {
+  return 'cancelled' in r
+}
+
+/**
+ * Resolves when the playback position really advances, not just on the `playing` event.
+ * An aborted `signal` ends it at once with the error `cancelled`.
+ */
+export function waitForPlayback(
+  el: HTMLMediaElement,
+  onFatal: (fail: (reason: string) => void) => void,
+  signal: AbortSignal,
+): Promise<Outcome> {
   const started = performance.now()
   return new Promise((resolve) => {
     let done = false
@@ -45,6 +62,7 @@ function waitForPlayback(el: HTMLMediaElement, onFatal: (fail: (reason: string) 
       if (done) return
       done = true
       clearTimeout(timer)
+      signal.removeEventListener('abort', onAbort)
       el.removeEventListener('timeupdate', onTime)
       el.removeEventListener('error', onError)
       resolve(outcome)
@@ -53,7 +71,10 @@ function waitForPlayback(el: HTMLMediaElement, onFatal: (fail: (reason: string) 
       if (el.currentTime > 0) finish({ ok: true, ms: Math.round(performance.now() - started) })
     }
     const onError = () => finish({ ok: false, ms: null, error: `media-error-${el.error?.code ?? 0}` })
+    const onAbort = () => finish({ ok: false, ms: null, error: CANCELLED_ERROR })
     const timer = setTimeout(() => finish({ ok: false, ms: null, error: 'timeout' }), PLAY_TIMEOUT_MS)
+    if (signal.aborted) return onAbort()
+    signal.addEventListener('abort', onAbort)
     el.addEventListener('timeupdate', onTime)
     el.addEventListener('error', onError)
     onFatal((reason) => finish({ ok: false, ms: null, error: reason }))
@@ -61,14 +82,14 @@ function waitForPlayback(el: HTMLMediaElement, onFatal: (fail: (reason: string) 
   })
 }
 
-async function probeNative(stream: Stream): Promise<Outcome> {
+async function probeNative(stream: Stream, signal: AbortSignal): Promise<Outcome> {
   const el = newMediaElement('video')
   if (stream.format === 'hls' && el.canPlayType('application/vnd.apple.mpegurl') === '') {
     return { ok: false, ms: null, error: 'no-native-hls' }
   }
   el.src = stream.url
   try {
-    return await waitForPlayback(el, () => {})
+    return await waitForPlayback(el, () => {}, signal)
   } finally {
     releaseMediaElement(el)
   }
@@ -81,7 +102,7 @@ type HlsProbe = { outcome: Outcome; level: LevelInfo | null; bitrate: number | n
  * an audio element, held on the cheapest level, and it reports that level.
  * `sourceUrl` replaces the stream address: the separate audio track of the channel.
  */
-async function probeHlsJs(stream: Stream, lowest: boolean, sourceUrl: string = stream.url): Promise<HlsProbe> {
+async function probeHlsJs(lowest: boolean, sourceUrl: string, signal: AbortSignal): Promise<HlsProbe> {
   const { default: Hls } = await import('hls.js')
   if (!Hls.isSupported()) return { outcome: { ok: false, ms: null, error: 'hlsjs-unsupported' }, level: null, bitrate: null }
   const el = newMediaElement(lowest ? 'audio' : 'video')
@@ -106,7 +127,7 @@ async function probeHlsJs(stream: Stream, lowest: boolean, sourceUrl: string = s
       })
       hls.loadSource(sourceUrl)
       hls.attachMedia(el)
-    })
+    }, signal)
     return { outcome, level, bitrate }
   } finally {
     hls.destroy()
@@ -114,24 +135,32 @@ async function probeHlsJs(stream: Stream, lowest: boolean, sourceUrl: string = s
   }
 }
 
-export async function probeStream(station: Station, stream: Stream, mode: ProbeMode): Promise<ProbeResult> {
-  const headers = await probeHeaders(stream.url)
+export async function probeStream(station: Station, stream: Stream, mode: ProbeMode, signal: AbortSignal): Promise<ProbeResult | ProbeCancelled> {
+  const cancelled: ProbeCancelled = { cancelled: true }
+  if (signal.aborted) return cancelled
+  const headers = await probeHeaders(stream.url, signal)
+  if (signal.aborted) return cancelled
   const base = { stationId: station.id, stationName: station.name, url: stream.url, format: stream.format, ...headers }
   if (mode === 'audio-lowest') {
     // The same choice as the radio engine: a separate audio track alone, otherwise the cheapest level.
     const rendition = await resolveAudioRendition(stream.url)
+    if (signal.aborted) return cancelled
     let renditionError: string | undefined
     if (rendition) {
-      const alone = await probeHlsJs(stream, true, rendition.url)
+      const alone = await probeHlsJs(true, rendition.url, signal)
+      if (signal.aborted) return cancelled
       if (alone.outcome.ok) {
         return { ...base, native: null, hlsjs: alone.outcome, audio: { path: 'rendition', bitrate: rendition.bitrate ?? alone.bitrate } }
       }
       renditionError = alone.outcome.error ?? 'unknown'
     }
-    const { outcome, level, bitrate } = await probeHlsJs(stream, true)
+    const { outcome, level, bitrate } = await probeHlsJs(true, stream.url, signal)
+    if (signal.aborted) return cancelled
     return { ...base, native: null, hlsjs: outcome, level, audio: { path: 'muxed', bitrate, ...(renditionError ? { renditionError } : {}) } }
   }
-  const native = await probeNative(stream)
-  const hlsjs = stream.format === 'hls' ? (await probeHlsJs(stream, false)).outcome : null
+  const native = await probeNative(stream, signal)
+  if (signal.aborted) return cancelled
+  const hlsjs = stream.format === 'hls' ? (await probeHlsJs(false, stream.url, signal)).outcome : null
+  if (signal.aborted) return cancelled
   return { ...base, native, hlsjs }
 }
