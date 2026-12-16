@@ -4,7 +4,7 @@ import type { Station } from '../data/stations.schema'
 import { claimMediaSession } from '../player/mediaSession'
 import { getEngine, isActive } from '../player/usePlayer'
 import { Alert } from './Alert'
-import { FullscreenIcon, PauseIcon, PlayIcon, SpinnerIcon, TvIcon } from './icons'
+import { FullscreenIcon, PauseIcon, PipIcon, PlayIcon, SpinnerIcon, TvIcon } from './icons'
 import {
   AUTO_QUALITY,
   buildQualityOptions,
@@ -14,6 +14,7 @@ import {
   saveHeight,
   type QualityOption,
 } from './tvQuality'
+import { canPip, enterPip, leavePip } from './tvPip'
 import { nextOnFail, retryIndex } from './tvRetry'
 import { initialStall, stallStep, TV_STALL_TICK_MS, type StallInput, type StallState } from './tvStall'
 
@@ -57,6 +58,11 @@ export function TvPlayer({
   // Playing, but the picture waits for data: the loading overlay shows again.
   const [stalled, setStalled] = useState(false)
   const hlsRef = useRef<Hls | null>(null)
+  // The floating-window button exists only where the browser and this video support it.
+  const [pipOk, setPipOk] = useState(false)
+  useEffect(() => {
+    setPipOk(canPip(document, videoRef.current))
+  }, [])
 
   useEffect(() => {
     onFailedChange?.(status === 'failed')
@@ -92,6 +98,7 @@ export function TvPlayer({
       hls = null
       hlsRef.current = null
       claim.setPlaying(false)
+      void leavePip(document, video)
       video.pause()
       video.removeAttribute('src')
       video.load()
@@ -234,6 +241,7 @@ export function TvPlayer({
       if (nativeErrors) video.removeEventListener('error', fail)
       hls?.destroy()
       hlsRef.current = null
+      void leavePip(document, video)
       video.pause()
       video.removeAttribute('src')
       video.load()
@@ -324,6 +332,11 @@ export function TvPlayer({
           <button type="button" onClick={() => void fullscreen()} aria-label="מסך מלא" className={buttonClass}>
             <FullscreenIcon />
           </button>
+          {pipOk && (
+            <button type="button" onClick={() => videoRef.current && void enterPip(videoRef.current)} aria-label="חלון צף" className={buttonClass}>
+              <PipIcon />
+            </button>
+          )}
           <span className="min-w-24 flex-1 truncate text-start text-[15px] font-bold">{channel.name}</span>
           {qualities.length >= 2 && status !== 'failed' && (
             <select
