@@ -3,6 +3,7 @@ import Home from './pages/Home'
 import Diagnostics from './pages/Diagnostics'
 import NowPlaying from './pages/NowPlaying'
 import Tv from './pages/Tv'
+import { UpdateBanner } from './components/UpdateBanner'
 
 function subscribe(onChange: () => void) {
   window.addEventListener('hashchange', onChange)
@@ -12,8 +13,12 @@ function subscribe(onChange: () => void) {
 // Hash routing: a static host needs no rewrite rules, and the Android back button works.
 export default function App() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash)
-  if (hash === '#/check') return <Diagnostics />
-  if (hash === '#/now') return <NowPlaying />
-  if (hash === '#/tv') return <Tv />
-  return <Home />
+  const page =
+    hash === '#/check' ? <Diagnostics /> : hash === '#/now' ? <NowPlaying /> : hash === '#/tv' ? <Tv /> : <Home />
+  return (
+    <>
+      <UpdateBanner />
+      {page}
+    </>
+  )
 }

@@ -4,6 +4,7 @@ import { groupLabels, radioGroupOrder, type Station } from '../data/stations.sch
 import { Alert } from '../components/Alert'
 import { SearchIcon } from '../components/icons'
 import { MiniPlayer } from '../components/MiniPlayer'
+import { VersionTag } from '../components/VersionTag'
 import { PlayButton } from '../components/PlayButton'
 import { StarButton } from '../components/StarButton'
 import { Tabs } from '../components/Tabs'
@@ -142,6 +143,8 @@ export default function Home() {
             בדיקת שידורים
           </a>
         </p>
+        <VersionTag />
+        <div className="h-4" aria-hidden="true" />
       </main>
 
       {current ? <MiniPlayer /> : lastStation && <RestoredMiniPlayer station={lastStation} />}

@@ -1,6 +1,9 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { radioStations, tvChannels } from '../data'
 import { probeStream } from '../diagnostics/probe'
+import { BackIcon } from '../components/icons'
+import { VersionTag } from '../components/VersionTag'
+import { versionLine } from '../version'
 import { checkSetLabels, checkSets, probeModeOf, targetsFor, type CheckSet } from '../diagnostics/sets'
 import { countPlaying, mbPerHour, toReport, verdictOf, type LevelInfo, type Outcome, type ProbeResult } from '../diagnostics/summary'
 
@@ -41,7 +44,12 @@ export default function Diagnostics() {
   const cancelled = useRef(false)
 
   const list = targets[set]
-  const report = toReport(set, results, navigator.userAgent, location.origin)
+  const report = `version: ${versionLine}\n` + toReport(set, results, navigator.userAgent, location.origin)
+
+  // Leaving the page stops a running check: its probes must not keep loading streams.
+  useEffect(() => () => {
+    cancelled.current = true
+  }, [])
 
   function choose(next: CheckSet) {
     if (running || next === set) return
@@ -77,7 +85,12 @@ export default function Diagnostics() {
 
   return (
     <main className="mx-auto max-w-xl px-4 pt-5 pb-8">
-      <h1 className="text-[26px] font-bold">בדיקת שידורים</h1>
+      <div className="flex items-center gap-3">
+        <a href="#/" aria-label="חזרה לדף הבית" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface">
+          <BackIcon />
+        </a>
+        <h1 className="text-[26px] font-bold">בדיקת שידורים</h1>
+      </div>
       <p className="mt-2 text-muted">הדף בודק כל שידור מהמכשיר הזה. הבדיקה שקטה. היא נמשכת כמה דקות.</p>
 
       <div role="group" aria-label="מה לבדוק" className="mt-4 flex gap-1 rounded-[14px] border border-line bg-surface p-1">
@@ -119,6 +132,11 @@ export default function Diagnostics() {
           <button type="button" onClick={copy} className={secondaryButton}>
             {copied ? 'הועתק' : 'העתק תוצאות'}
           </button>
+        )}
+        {!running && results.length > 0 && (
+          <a href="#/" className={`inline-flex items-center ${secondaryButton}`}>
+            חזרה לדף הבית
+          </a>
         )}
       </div>
 
@@ -186,8 +204,11 @@ export default function Diagnostics() {
       )}
 
       <p className="pt-6 text-center">
-        <a href="#/" className="inline-flex min-h-11 items-center px-3 text-sm text-muted underline">חזרה לרדיו</a>
+        <a href="#/" className="inline-flex min-h-11 items-center px-3 text-sm text-muted underline">חזרה לדף הבית</a>
       </p>
+      <div className="mt-2">
+        <VersionTag />
+      </div>
     </main>
   )
 }

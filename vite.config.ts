@@ -3,6 +3,20 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import type { Plugin } from 'vite'
+import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+
+// Version shown in the app: package version, short commit, build date (Asia/Jerusalem).
+const pkgVersion = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version
+function shortCommit(): string {
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 7)
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+  } catch {
+    return 'dev'
+  }
+}
+const buildDate = new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date())
 
 // Content Security Policy for the production build only: the dev server needs an
 // inline React-refresh script and a ws:// socket, which this policy blocks.
@@ -31,6 +45,11 @@ function contentSecurityPolicy(): Plugin {
 // Relative base: the app works under any path (for example /radio_il/ on GitHub Pages).
 export default defineConfig({
   base: './',
+  define: {
+    __APP_VERSION__: JSON.stringify(pkgVersion),
+    __APP_COMMIT__: JSON.stringify(shortCommit()),
+    __APP_BUILD_DATE__: JSON.stringify(buildDate),
+  },
   plugins: [
     react(),
     tailwindcss(),
@@ -63,6 +82,9 @@ export default defineConfig({
         runtimeCaching: [],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
+        // A new version takes over open pages at once; UpdateBanner then offers a refresh.
+        skipWaiting: true,
+        clientsClaim: true,
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
     }),

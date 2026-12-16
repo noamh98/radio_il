@@ -119,3 +119,13 @@ export function FullscreenIcon({ size = 22, className }: IconProps) {
     </svg>
   )
 }
+
+/** "Back" in RTL points to the right (towards the start of the line). */
+export function BackIcon({ size = 22, className }: IconProps) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M9 6l6 6-6 6" />
+    </svg>
+  )
+}
