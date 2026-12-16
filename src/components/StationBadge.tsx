@@ -12,6 +12,7 @@ export function StationBadge({ station, size = 'sm' }: { station: Station; size?
   return (
     <div
       aria-hidden="true"
+      dir="auto"
       className={`flex shrink-0 items-center justify-center font-bold text-ground ${sizes[size]} ${long ? 'text-[11px]' : ''}`}
       style={{ backgroundColor: station.color }}
     >

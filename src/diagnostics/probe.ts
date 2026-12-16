@@ -1,5 +1,7 @@
 import type { Station, Stream } from '../data/stations.schema'
-import type { Outcome, ProbeResult } from './summary'
+import { capToCheapestLevel, lowestLevelConfig } from '../player/lowestLevel'
+import type { ProbeMode } from './sets'
+import type { LevelInfo, Outcome, ProbeResult } from './summary'
 
 const PLAY_TIMEOUT_MS = 15000
 const FETCH_TIMEOUT_MS = 8000
@@ -19,22 +21,22 @@ async function probeHeaders(url: string): Promise<Pick<ProbeResult, 'httpStatus'
   }
 }
 
-function newMediaElement(): HTMLVideoElement {
-  const el = document.createElement('video')
+function newMediaElement(tag: 'video' | 'audio'): HTMLMediaElement {
+  const el = document.createElement(tag)
   el.muted = true // the test is silent; muted playback needs no user gesture
-  el.playsInline = true
+  if (el instanceof HTMLVideoElement) el.playsInline = true
   el.preload = 'none'
   return el
 }
 
-function releaseMediaElement(el: HTMLVideoElement): void {
+function releaseMediaElement(el: HTMLMediaElement): void {
   el.pause()
   el.removeAttribute('src')
   el.load()
 }
 
 /** Resolves when the playback position really advances, not just on the `playing` event. */
-function waitForPlayback(el: HTMLVideoElement, onFatal: (fail: (reason: string) => void) => void): Promise<Outcome> {
+function waitForPlayback(el: HTMLMediaElement, onFatal: (fail: (reason: string) => void) => void): Promise<Outcome> {
   const started = performance.now()
   return new Promise((resolve) => {
     let done = false
@@ -59,7 +61,7 @@ function waitForPlayback(el: HTMLVideoElement, onFatal: (fail: (reason: string) 
 }
 
 async function probeNative(stream: Stream): Promise<Outcome> {
-  const el = newMediaElement()
+  const el = newMediaElement('video')
   if (stream.format === 'hls' && el.canPlayType('application/vnd.apple.mpegurl') === '') {
     return { ok: false, ms: null, error: 'no-native-hls' }
   }
@@ -71,28 +73,51 @@ async function probeNative(stream: Stream): Promise<Outcome> {
   }
 }
 
-async function probeHlsJs(stream: Stream): Promise<Outcome> {
+type HlsProbe = { outcome: Outcome; level: LevelInfo | null }
+
+/**
+ * Plays through hls.js. With `lowest` it plays the way the radio engine plays a TV channel:
+ * an audio element, held on the cheapest level, and it reports that level.
+ */
+async function probeHlsJs(stream: Stream, lowest: boolean): Promise<HlsProbe> {
   const { default: Hls } = await import('hls.js')
-  if (!Hls.isSupported()) return { ok: false, ms: null, error: 'hlsjs-unsupported' }
-  const el = newMediaElement()
-  const hls = new Hls()
+  if (!Hls.isSupported()) return { outcome: { ok: false, ms: null, error: 'hlsjs-unsupported' }, level: null }
+  const el = newMediaElement(lowest ? 'audio' : 'video')
+  const hls = new Hls(lowest ? lowestLevelConfig : {})
+  let level: LevelInfo | null = null
+  if (lowest) {
+    capToCheapestLevel(Hls, hls, (index, levels) => {
+      const picked = levels[index]
+      const hasVideo = Boolean(picked.videoCodec)
+      level = { index, count: levels.length, height: hasVideo ? picked.height || null : null, bitrate: picked.bitrate, hasVideo, maxLoaded: null }
+    })
+    hls.on(Hls.Events.FRAG_LOADED, (_event, data) => {
+      if (level && data.frag.type === 'main') level.maxLoaded = Math.max(level.maxLoaded ?? -1, data.frag.level)
+    })
+  }
   try {
-    return await waitForPlayback(el, (fail) => {
+    const outcome = await waitForPlayback(el, (fail) => {
       hls.on(Hls.Events.ERROR, (_event, data) => {
         if (data.fatal) fail(`${data.type}:${data.details}`)
       })
       hls.loadSource(stream.url)
       hls.attachMedia(el)
     })
+    return { outcome, level }
   } finally {
     hls.destroy()
     releaseMediaElement(el)
   }
 }
 
-export async function probeStream(station: Station, stream: Stream): Promise<ProbeResult> {
+export async function probeStream(station: Station, stream: Stream, mode: ProbeMode): Promise<ProbeResult> {
   const headers = await probeHeaders(stream.url)
+  const base = { stationId: station.id, stationName: station.name, url: stream.url, format: stream.format, ...headers }
+  if (mode === 'audio-lowest') {
+    const { outcome, level } = await probeHlsJs(stream, true)
+    return { ...base, native: null, hlsjs: outcome, level }
+  }
   const native = await probeNative(stream)
-  const hlsjs = stream.format === 'hls' ? await probeHlsJs(stream) : null
-  return { stationId: station.id, stationName: station.name, url: stream.url, format: stream.format, ...headers, native, hlsjs }
+  const hlsjs = stream.format === 'hls' ? (await probeHlsJs(stream, false)).outcome : null
+  return { ...base, native, hlsjs }
 }

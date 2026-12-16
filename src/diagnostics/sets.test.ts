@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest'
+import { broadcastRadioStations, radioStations, tvChannels } from '../data'
+import type { Station } from '../data/stations.schema'
+import { checkSetLabels, checkSets, probeModeOf, targetsFor } from './sets'
+
+const radio: Station = { id: 'r', name: 'R', short: 'r', color: '#FFFFFF', group: 'public', streams: [{ url: 'https://a.example/r1', format: 'mp3' }, { url: 'https://a.example/r2', format: 'aac' }] }
+const tv: Station = { id: 't', name: 'T', short: 't', color: '#FFFFFF', group: 'tv', category: 'main', streams: [{ url: 'https://a.example/t', format: 'hls' }] }
+const tvNoStream: Station = { id: 'n', name: 'N', short: 'n', color: '#FFFFFF', group: 'tv', category: 'main', streams: [], officialUrl: 'https://a.example/' }
+const tvAudio: Station = { id: 't-audio', name: 'T', short: 't', color: '#FFFFFF', group: 'tvAudio', streams: [{ url: 'https://a.example/t', format: 'hls', audioOnly: true }] }
+
+describe('check sets', () => {
+  it('there are three sets, each with a Hebrew label', () => {
+    expect(checkSets).toEqual(['radio', 'tv', 'tv-audio'])
+    expect(checkSets.map((s) => checkSetLabels[s])).toEqual(['רדיו', 'טלוויזיה', 'טלוויזיה כשמע'])
+  })
+  it('radio takes every stream of the radio stations and leaves the tvAudio entries out', () => {
+    const targets = targetsFor('radio', [radio, tvAudio], [tv])
+    expect(targets.map((t) => t.stream.url)).toEqual(['https://a.example/r1', 'https://a.example/r2'])
+    expect(targets.every((t) => t.station.id === 'r')).toBe(true)
+  })
+  it('tv takes the tv streams only and skips a channel with no stream', () => {
+    const targets = targetsFor('tv', [radio, tvAudio], [tv, tvNoStream])
+    expect(targets.map((t) => t.station.id)).toEqual(['t'])
+    expect(targets[0].stream.audioOnly).toBeUndefined()
+  })
+  it('tv-audio takes the tvAudio radio entries only', () => {
+    const targets = targetsFor('tv-audio', [radio, tvAudio], [tv])
+    expect(targets.map((t) => t.station.id)).toEqual(['t-audio'])
+    expect(targets[0].stream.audioOnly).toBe(true)
+  })
+  it('only tv-audio plays the engine way', () => {
+    expect(probeModeOf).toEqual({ radio: 'video', tv: 'video', 'tv-audio': 'audio-lowest' })
+  })
+  it('on the real lists: the sets do not overlap in stations, and tv and tv-audio cover the same urls', () => {
+    const urls = (set: (typeof checkSets)[number]) => targetsFor(set, radioStations, tvChannels).map((t) => t.stream.url)
+    expect(urls('radio')).toEqual(broadcastRadioStations.flatMap((s) => s.streams.map((x) => x.url)))
+    expect(urls('tv-audio')).toEqual(urls('tv'))
+    expect(urls('tv')).toHaveLength(tvChannels.flatMap((c) => c.streams).length)
+    expect(targetsFor('tv-audio', radioStations, tvChannels).every((t) => t.stream.audioOnly)).toBe(true)
+  })
+})

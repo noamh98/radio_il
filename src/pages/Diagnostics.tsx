@@ -1,25 +1,54 @@
 import { useRef, useState } from 'react'
 import { radioStations, tvChannels } from '../data'
 import { probeStream } from '../diagnostics/probe'
-import { countPlaying, toReport, verdictOf, type Outcome, type ProbeResult } from '../diagnostics/summary'
+import { checkSetLabels, checkSets, probeModeOf, targetsFor, type CheckSet } from '../diagnostics/sets'
+import { countPlaying, mbPerHour, toReport, verdictOf, type LevelInfo, type Outcome, type ProbeResult } from '../diagnostics/summary'
 
-const targets = [...radioStations, ...tvChannels].flatMap((station) =>
-  station.streams.map((stream) => ({ station, stream })),
-)
+const targets: Record<CheckSet, ReturnType<typeof targetsFor>> = {
+  radio: targetsFor('radio', radioStations, tvChannels),
+  tv: targetsFor('tv', radioStations, tvChannels),
+  'tv-audio': targetsFor('tv-audio', radioStations, tvChannels),
+}
+
+const setNotes: Record<CheckSet, string> = {
+  radio: 'תחנות הרדיו בלבד.',
+  tv: 'ערוצי הטלוויזיה, עם תמונה.',
+  'tv-audio': 'ערוצי הטלוויזיה כמו שהרדיו מנגן אותם: שמע בלבד, באיכות הנמוכה ביותר.',
+}
 
 function outcomeText(o: Outcome | null): string {
   if (o === null) return 'לא רלוונטי'
   return o.ok ? `עובד (${o.ms} מ"ש)` : `נכשל: ${o.error ?? 'לא ידוע'}`
 }
 
+function LevelLine({ level }: { level: LevelInfo | null }) {
+  if (!level) return <dd>לא ידוע</dd>
+  return (
+    <dd dir="ltr" className="text-end">
+      {level.index + 1}/{level.count} · {level.hasVideo ? `${level.height ?? '?'}p` : 'audio'} · {Math.round(level.bitrate / 1000)} kbps · ~{mbPerHour(level.bitrate)} MB/h
+    </dd>
+  )
+}
+
+const secondaryButton = 'min-h-13 rounded-[14px] border border-line-strong px-5 font-medium'
+
 export default function Diagnostics() {
+  const [set, setSet] = useState<CheckSet>('radio')
   const [results, setResults] = useState<ProbeResult[]>([])
   const [running, setRunning] = useState(false)
   const [current, setCurrent] = useState('')
   const [copied, setCopied] = useState(false)
   const cancelled = useRef(false)
 
-  const report = toReport(results, navigator.userAgent, location.origin)
+  const list = targets[set]
+  const report = toReport(set, results, navigator.userAgent, location.origin)
+
+  function choose(next: CheckSet) {
+    if (running || next === set) return
+    setSet(next)
+    setResults([])
+    setCopied(false)
+  }
 
   async function run() {
     cancelled.current = false
@@ -27,10 +56,10 @@ export default function Diagnostics() {
     setCopied(false)
     setResults([])
     // One stream at a time: parallel playback would distort the timings.
-    for (const { station, stream } of targets) {
+    for (const { station, stream } of list) {
       if (cancelled.current) break
       setCurrent(station.name)
-      const result = await probeStream(station, stream)
+      const result = await probeStream(station, stream, probeModeOf[set])
       setResults((prev) => [...prev, result])
     }
     setCurrent('')
@@ -47,10 +76,29 @@ export default function Diagnostics() {
   }
 
   return (
-    <main className="mx-auto max-w-2xl p-4">
-      <h1 className="text-2xl font-bold">בדיקת שידורים</h1>
-      <p className="mt-2 text-slate-300">
-        הדף בודק כל שידור מהמכשיר הזה. הבדיקה שקטה. היא נמשכת כמה דקות.
+    <main className="mx-auto max-w-xl px-4 pt-5 pb-8">
+      <h1 className="text-[26px] font-bold">בדיקת שידורים</h1>
+      <p className="mt-2 text-muted">הדף בודק כל שידור מהמכשיר הזה. הבדיקה שקטה. היא נמשכת כמה דקות.</p>
+
+      <div role="group" aria-label="מה לבדוק" className="mt-4 flex gap-1 rounded-[14px] border border-line bg-surface p-1">
+        {checkSets.map((id) => {
+          const on = id === set
+          return (
+            <button
+              key={id}
+              type="button"
+              onClick={() => choose(id)}
+              aria-pressed={on}
+              disabled={running && !on}
+              className={`flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-[10px] px-1 text-center text-[15px] leading-tight disabled:opacity-50 ${on ? 'bg-accent font-bold text-on-accent' : 'text-muted'}`}
+            >
+              {checkSetLabels[id]}
+            </button>
+          )
+        })}
+      </div>
+      <p className="mt-2 text-sm text-muted">
+        {setNotes[set]} <span dir="ltr">{list.length}</span> שידורים.
       </p>
 
       <div className="mt-4 flex flex-wrap gap-3">
@@ -58,28 +106,24 @@ export default function Diagnostics() {
           type="button"
           onClick={run}
           disabled={running}
-          className="min-h-13 rounded-xl bg-sky-500 px-5 font-semibold text-slate-950 disabled:opacity-50"
+          className="min-h-13 rounded-[14px] bg-accent px-5 font-bold text-on-accent disabled:opacity-50"
         >
-          {running ? 'בודק…' : 'התחל בדיקה'}
+          {running ? 'בודק…' : `בדיקת ${checkSetLabels[set]}`}
         </button>
         {running && (
-          <button
-            type="button"
-            onClick={() => (cancelled.current = true)}
-            className="min-h-13 rounded-xl border border-slate-500 px-5"
-          >
+          <button type="button" onClick={() => (cancelled.current = true)} className={secondaryButton}>
             עצור
           </button>
         )}
         {!running && results.length > 0 && (
-          <button type="button" onClick={copy} className="min-h-13 rounded-xl border border-slate-500 px-5">
+          <button type="button" onClick={copy} className={secondaryButton}>
             {copied ? 'הועתק' : 'העתק תוצאות'}
           </button>
         )}
       </div>
 
       <p className="mt-4" aria-live="polite">
-        <span dir="ltr">{results.length}/{targets.length}</span> נבדקו
+        <span dir="ltr">{results.length}/{list.length}</span> נבדקו
         {results.length > 0 && (
           <>
             {' · '}
@@ -95,25 +139,35 @@ export default function Diagnostics() {
           return (
             <li
               key={r.url}
-              className={`rounded-xl border p-3 ${plays ? 'border-emerald-600 bg-emerald-950/40' : 'border-amber-500 bg-amber-950/40'}`}
+              className={`rounded-2xl border p-3 ${plays ? 'border-live-dot bg-live-bg' : 'border-warn-line bg-warn-bg'}`}
             >
               <div className="flex items-center justify-between gap-2">
-                <strong>{r.stationName}</strong>
-                <span className={plays ? 'text-emerald-300' : 'text-amber-300'}>{plays ? 'מנגן' : 'לא מנגן'}</span>
+                <strong className="min-w-0">{r.stationName}</strong>
+                <span className={`shrink-0 ${plays ? 'text-live' : 'text-warn'}`}>{plays ? 'מנגן' : 'לא מנגן'}</span>
               </div>
-              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm text-slate-300">
+              <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm text-muted">
                 <dt>פורמט</dt>
                 <dd dir="ltr" className="text-end">{r.format} · HTTP {r.httpStatus ?? '-'} · CORS {r.cors}</dd>
-                <dt>נגן הדפדפן</dt>
-                <dd>{outcomeText(r.native)}</dd>
+                {r.native !== null && (
+                  <>
+                    <dt>נגן הדפדפן</dt>
+                    <dd>{outcomeText(r.native)}</dd>
+                  </>
+                )}
                 {r.hlsjs !== null && (
                   <>
                     <dt>hls.js</dt>
                     <dd>{outcomeText(r.hlsjs)}</dd>
                   </>
                 )}
+                {r.level !== undefined && (
+                  <>
+                    <dt>איכות בשימוש</dt>
+                    <LevelLine level={r.level} />
+                  </>
+                )}
               </dl>
-              <p dir="ltr" className="mt-2 text-xs break-all text-slate-400">{r.url}</p>
+              <p dir="ltr" className="mt-2 text-xs break-all text-muted">{r.url}</p>
             </li>
           )
         })}
@@ -121,15 +175,19 @@ export default function Diagnostics() {
 
       {!running && results.length > 0 && (
         <label className="mt-6 block">
-          <span className="text-slate-300">הדוח לשליחה:</span>
+          <span className="text-muted">הדוח לשליחה:</span>
           <textarea
             readOnly
             dir="ltr"
             value={report}
-            className="mt-2 h-48 w-full rounded-xl border border-slate-600 bg-slate-950 p-3 font-mono text-xs"
+            className="mt-2 h-48 w-full rounded-[14px] border border-line bg-surface p-3 font-mono text-xs text-ink"
           />
         </label>
       )}
+
+      <p className="pt-6 text-center">
+        <a href="#/" className="inline-flex min-h-11 items-center px-3 text-sm text-muted underline">חזרה לרדיו</a>
+      </p>
     </main>
   )
 }

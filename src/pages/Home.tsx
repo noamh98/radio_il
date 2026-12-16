@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { radioStations } from '../data'
-import { groupLabels, type Station } from '../data/stations.schema'
+import { groupLabels, radioGroupOrder, type Station } from '../data/stations.schema'
 import { Alert } from '../components/Alert'
 import { SearchIcon } from '../components/icons'
 import { MiniPlayer } from '../components/MiniPlayer'
@@ -12,6 +12,7 @@ import { useOnline } from '../components/useOnline'
 import { getEngine, usePlayer } from '../player/usePlayer'
 import { prefsStore, usePrefs } from '../state/prefs'
 import { filterStations } from '../state/search'
+import { toSections } from '../state/sections'
 
 /** The last station, shown paused after a fresh start. Browsers block autoplay, so the button plays it. */
 function RestoredMiniPlayer({ station }: { station: Station }) {
@@ -42,7 +43,7 @@ export default function Home() {
   }, [current])
 
   const searching = query.trim() !== ''
-  const visible = filterStations(radioStations, query)
+  const sections = toSections(filterStations(radioStations, query), radioGroupOrder, (s) => s.group)
   const favoriteStations = favorites.flatMap((id) => radioStations.find((s) => s.id === id) ?? [])
   const lastStation = lastStationId ? radioStations.find((s) => s.id === lastStationId) : undefined
 
@@ -100,31 +101,39 @@ export default function Home() {
 
         <section className="mt-5" aria-labelledby="all-title">
           <h2 id="all-title" className="text-sm font-medium text-muted">כל התחנות</h2>
-          {visible.length === 0 ? (
+          {sections.length === 0 ? (
             <p className="py-6 text-center text-muted">לא נמצאה תחנה</p>
           ) : (
-            <ul className="mt-1">
-              {visible.map((s) => {
-                const selected = current?.id === s.id
-                return (
-                  <li key={s.id} className="flex items-center border-b border-line-soft">
-                    <button
-                      type="button"
-                      onClick={() => getEngine().play(s)}
-                      aria-current={selected ? 'true' : undefined}
-                      className="flex min-h-15 min-w-0 flex-1 items-center gap-3 py-2 text-start"
-                    >
-                      <StationBadge station={s} />
-                      <div className="min-w-0 flex-1">
-                        <div className={`text-base font-medium ${selected ? 'text-accent' : ''}`}>{s.name}</div>
-                        <div className="text-[13px] text-muted">{groupLabels[s.group]}</div>
-                      </div>
-                    </button>
-                    <StarButton favorite={favorites.includes(s.id)} stationName={s.name} onToggle={() => prefsStore.toggleFavorite(s.id)} />
-                  </li>
-                )
-              })}
-            </ul>
+            sections.map(({ key, items }) => (
+              <section key={key} aria-labelledby={`group-${key}`}>
+                <h3 id={`group-${key}`} className="flex items-baseline gap-2 pt-5 pb-1 text-[13px] font-bold text-muted">
+                  {groupLabels[key]}
+                  <span dir="ltr" className="font-normal">{items.length}</span>
+                </h3>
+                <ul>
+                  {items.map((s) => {
+                    const selected = current?.id === s.id
+                    return (
+                      <li key={s.id} className="flex items-center border-b border-line-soft">
+                        <button
+                          type="button"
+                          onClick={() => getEngine().play(s)}
+                          aria-current={selected ? 'true' : undefined}
+                          className="flex min-h-15 min-w-0 flex-1 items-center gap-3 py-2 text-start"
+                        >
+                          <StationBadge station={s} />
+                          <div className="min-w-0 flex-1">
+                            <div className={`text-base font-medium ${selected ? 'text-accent' : ''}`}>{s.name}</div>
+                            <div className="text-[13px] text-muted">{groupLabels[s.group]}</div>
+                          </div>
+                        </button>
+                        <StarButton favorite={favorites.includes(s.id)} stationName={s.name} onToggle={() => prefsStore.toggleFavorite(s.id)} />
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            ))
           )}
         </section>
 

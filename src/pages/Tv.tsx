@@ -1,16 +1,19 @@
 import { useState } from 'react'
 import { tvChannels } from '../data'
-import type { Station } from '../data/stations.schema'
+import { tvCategories, tvCategoryLabels, type Station } from '../data/stations.schema'
 import { ExternalIcon, PlayIcon } from '../components/icons'
 import { Tabs } from '../components/Tabs'
 import { TvPlayer } from '../components/TvPlayer'
+import { toSections } from '../state/sections'
+
+const sections = toSections(tvChannels, tvCategories, (c) => c.category)
 
 function ChannelBadge({ channel }: { channel: Station }) {
   return (
     <div
       aria-hidden="true"
-      dir="ltr"
-      className="flex size-13 shrink-0 items-center justify-center rounded-[14px] text-lg font-bold text-ground"
+      dir="auto"
+      className={`flex size-13 shrink-0 items-center justify-center rounded-[14px] font-bold text-ground ${channel.short.length > 3 ? 'text-[13px]' : 'text-lg'}`}
       style={{ backgroundColor: channel.color }}
     >
       {channel.short}
@@ -31,8 +34,14 @@ export default function Tv() {
       <main className="flex-1 px-4 pb-8">
         <TvPlayer key={selected?.id} channel={selected} onClose={() => setSelected(null)} />
 
-        <ul className="mt-5 flex flex-col gap-2.5">
-          {tvChannels.map((c) => {
+        {sections.map(({ key, items }) => (
+          <section key={key} aria-labelledby={`category-${key}`}>
+            <h2 id={`category-${key}`} className="flex items-baseline gap-2 pt-5 pb-2 text-[13px] font-bold text-muted">
+              {tvCategoryLabels[key]}
+              <span dir="ltr" className="font-normal">{items.length}</span>
+            </h2>
+            <ul className="flex flex-col gap-2.5">
+              {items.map((c) => {
             const hasStream = c.streams.length > 0
             const on = selected?.id === c.id
             return (
@@ -69,7 +78,9 @@ export default function Tv() {
               </li>
             )
           })}
-        </ul>
+            </ul>
+          </section>
+        ))}
       </main>
     </div>
   )
