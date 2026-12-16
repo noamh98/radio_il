@@ -1,13 +1,32 @@
 import { radioStations } from '../data'
-import { PlayerEngine, type HlsLike, type MediaLike } from './engine'
+import { cheapestLevelIndex, PlayerEngine, type HlsLike, type HlsOptions, type MediaLike } from './engine'
 import { attachMediaSession } from './mediaSession'
 import { neighbor } from './neighbors'
 import { orderStations, prefsStore } from '../state/prefs'
 
-async function createHls(): Promise<HlsLike | null> {
+async function createHls({ lowestLevel }: HlsOptions): Promise<HlsLike | null> {
   const { default: Hls } = await import('hls.js')
   if (!Hls.isSupported()) return null
-  const hls = new Hls({ lowLatencyMode: false })
+  const hls = new Hls({
+    lowLatencyMode: false,
+    // Levels are sorted by bitrate, so 0 is the cheapest. No picture on screen: never size by the element.
+    ...(lowestLevel
+      ? { liveSyncDurationCount: 4, maxBufferLength: 30, startLevel: 0, capLevelToPlayerSize: false }
+      : {}),
+  })
+  if (lowestLevel) {
+    hls.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
+      const index = cheapestLevelIndex(data.levels)
+      if (index < 0) return
+      // A cap, not currentLevel: the cap stops the automatic choice from ever climbing to a
+      // bigger picture, and it does not flush the buffer the way a forced currentLevel does.
+      hls.autoLevelCapping = index
+      hls.startLevel = index
+      // Only when the cheapest level is not the first one (an audio-only level listed higher):
+      // lock the loader to it, because a cap alone still allows the levels below it.
+      if (index > 0) hls.loadLevel = index
+    })
+  }
   return {
     loadSource: (url) => hls.loadSource(url),
     attachMedia: (media) => hls.attachMedia(media as HTMLMediaElement),

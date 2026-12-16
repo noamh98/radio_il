@@ -4,7 +4,9 @@ import { z } from 'zod'
 export const streamSchema = z.object({
   url: z.string().url().startsWith('https://'),
   format: z.enum(['mp3', 'aac', 'hls']),
-})
+  /** HLS only: a TV stream played for its sound. The player loads the lowest video level. */
+  audioOnly: z.boolean().optional(),
+}).refine((s) => !s.audioOnly || s.format === 'hls', { message: 'audioOnly needs format hls' })
 
 export const stationSchema = z
   .object({
@@ -14,7 +16,7 @@ export const stationSchema = z
   short: z.string().min(1).max(5),
   /** Badge background. A light color: the badge text is dark. */
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
-  group: z.enum(['public', 'army', 'regional', 'religious', 'music', 'arabic', 'tv']),
+  group: z.enum(['public', 'army', 'regional', 'religious', 'music', 'arabic', 'tv', 'tvAudio']),
   streams: z.array(streamSchema).default([]),
   /** The broadcaster's own page. The only way to watch a channel that has no open stream. */
   officialUrl: z.string().url().startsWith('https://').optional(),
@@ -42,4 +44,5 @@ export const groupLabels: Record<Station['group'], string> = {
   music: 'מוזיקה',
   arabic: 'ערבית',
   tv: 'טלוויזיה',
+  tvAudio: 'טלוויזיה – שמע בלבד',
 }

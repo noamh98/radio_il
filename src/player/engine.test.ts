@@ -3,10 +3,12 @@ import type { Station } from '../data/stations.schema'
 import {
   LOAD_LIMIT_MS,
   PlayerEngine,
+  cheapestLevelIndex,
   RETRY_DELAYS_MS,
   STALL_LIMIT_MS,
   TEARDOWN_AFTER_PAUSE_MS,
   type HlsLike,
+  type HlsOptions,
   type MediaLike,
 } from './engine'
 
@@ -38,6 +40,10 @@ class FakeMedia extends EventTarget implements MediaLike {
 class FakeHls implements HlsLike {
   source = ''
   destroyed = false
+  readonly options: HlsOptions
+  constructor(options: HlsOptions) {
+    this.options = options
+  }
   fatal: (reason: string) => void = () => {}
   loadSource(url: string) {
     this.source = url
@@ -63,9 +69,15 @@ const hlsStation: Station = {
   streams: [{ url: 'https://hls.example/playlist.m3u8', format: 'hls' }],
 }
 
+const tvAudioStation: Station = {
+  id: 't', name: 'T', short: '11', color: '#FFFFFF', group: 'tvAudio',
+  streams: [{ url: 'https://tv.example/playlist.m3u8', format: 'hls', audioOnly: true }],
+}
+
 let media: FakeMedia
 let hlsInstances: FakeHls[]
 let hlsSupported: boolean
+let hlsRequests: HlsOptions[]
 let engine: PlayerEngine
 
 const flush = () => vi.advanceTimersByTimeAsync(0)
@@ -75,11 +87,13 @@ beforeEach(() => {
   media = new FakeMedia()
   hlsInstances = []
   hlsSupported = true
+  hlsRequests = []
   engine = new PlayerEngine({
     media,
-    createHls: async () => {
+    createHls: async (options) => {
+      hlsRequests.push(options)
       if (!hlsSupported) return null
-      const h = new FakeHls()
+      const h = new FakeHls(options)
       hlsInstances.push(h)
       return h
     },
@@ -404,5 +418,96 @@ describe('engine hls', () => {
     await flush()
     expect(media.src).toBe('https://one.example/live.mp3')
     expect(hlsInstances.every((h) => h.destroyed)).toBe(true)
+  })
+})
+
+describe('engine tv audio (audioOnly hls)', () => {
+  it('uses hls.js even when the browser has native HLS', async () => {
+    media.nativeHls = true
+    engine.play(tvAudioStation)
+    await flush()
+    expect(hlsInstances).toHaveLength(1)
+    expect(hlsInstances[0].source).toBe('https://tv.example/playlist.m3u8')
+    expect(media.src).toBe('')
+    expect(media.playCalls).toBe(1)
+  })
+
+  it('asks the hls wrapper for the lowest level', async () => {
+    engine.play(tvAudioStation)
+    await flush()
+    expect(hlsInstances[0].options).toEqual({ lowestLevel: true })
+  })
+
+  it('a plain hls radio stream does not ask for the lowest level', async () => {
+    engine.play(hlsStation)
+    await flush()
+    expect(hlsInstances[0].options).toEqual({ lowestLevel: false })
+  })
+
+  it('a plain hls radio stream stays native-first and never loads hls.js', async () => {
+    media.nativeHls = true
+    engine.play(hlsStation)
+    await flush()
+    expect(hlsRequests).toHaveLength(0)
+    expect(media.src).toBe('https://hls.example/playlist.m3u8')
+  })
+
+  it('falls back to native HLS when hls.js is not supported', async () => {
+    media.nativeHls = true
+    hlsSupported = false
+    engine.play(tvAudioStation)
+    await flush()
+    expect(media.src).toBe('https://tv.example/playlist.m3u8')
+    expect(media.playCalls).toBe(1)
+    expect(engine.getSnapshot().state).toBe('loading')
+    expect(engine.getSnapshot().lastError).toBeNull()
+  })
+
+  it('no hls.js and no native HLS is a failure of that stream', async () => {
+    hlsSupported = false
+    engine.play(tvAudioStation)
+    await flush()
+    expect(engine.getSnapshot().lastError).toBe('no-hls-support')
+    expect(media.src).toBe('')
+  })
+
+  it('a fatal hls.js error reconnects with the lowest level again', async () => {
+    media.nativeHls = true
+    engine.play(tvAudioStation)
+    await flush()
+    hlsInstances[0].fatal('networkError:manifestLoadError')
+    await flush()
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0])
+    expect(hlsInstances).toHaveLength(2)
+    expect(hlsInstances[1].options).toEqual({ lowestLevel: true })
+  })
+})
+
+describe('cheapestLevelIndex', () => {
+  it('picks the lowest bitrate when every level has a picture', () => {
+    const levels = [
+      { bitrate: 800_000, videoCodec: 'avc1.4d401e' },
+      { bitrate: 300_000, videoCodec: 'avc1.42c00d' },
+      { bitrate: 2_500_000, videoCodec: 'avc1.640028' },
+    ]
+    expect(cheapestLevelIndex(levels)).toBe(1)
+  })
+
+  it('prefers an audio-only level even when it is not the first', () => {
+    const levels = [
+      { bitrate: 300_000, videoCodec: 'avc1.42c00d' },
+      { bitrate: 2_500_000, videoCodec: 'avc1.640028' },
+      { bitrate: 96_000 },
+    ]
+    expect(cheapestLevelIndex(levels)).toBe(2)
+  })
+
+  it('prefers an audio-only level over a cheaper level with a picture', () => {
+    const levels = [{ bitrate: 90_000, videoCodec: 'avc1.42c00d' }, { bitrate: 128_000, videoCodec: '' }]
+    expect(cheapestLevelIndex(levels)).toBe(1)
+  })
+
+  it('returns -1 for an empty list', () => {
+    expect(cheapestLevelIndex([])).toBe(-1)
   })
 })

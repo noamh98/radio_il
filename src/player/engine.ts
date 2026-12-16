@@ -28,10 +28,36 @@ export interface HlsLike {
   destroy(): void
 }
 
+export type HlsOptions = {
+  /** Audio of a TV channel: load the cheapest level only, the picture is never shown. */
+  lowestLevel: boolean
+}
+
+/** The part of an hls.js level that the level choice reads. */
+export type LevelLike = { bitrate: number; videoCodec?: string }
+
+/**
+ * The level that costs the least data: an audio-only level (no video codec) when the
+ * manifest has one, otherwise the lowest bitrate. Returns -1 for an empty list.
+ */
+export function cheapestLevelIndex(levels: readonly LevelLike[]): number {
+  let best = -1
+  for (let i = 0; i < levels.length; i++) {
+    if (best === -1) {
+      best = i
+      continue
+    }
+    const audioOnly = !levels[i].videoCodec
+    const bestAudioOnly = !levels[best].videoCodec
+    if (audioOnly !== bestAudioOnly ? audioOnly : levels[i].bitrate < levels[best].bitrate) best = i
+  }
+  return best
+}
+
 export type EngineDeps = {
   media: MediaLike
   /** Null when hls.js cannot run in this browser. */
-  createHls: () => Promise<HlsLike | null>
+  createHls: (options: HlsOptions) => Promise<HlsLike | null>
   now: () => number
   setTimeout: (fn: () => void, ms: number) => number
   clearTimeout: (id: number) => void
@@ -137,26 +163,32 @@ export class PlayerEngine {
     this.startWatchdog()
 
     const media = this.deps.media
-    if (stream.format === 'hls' && !this.canPlayHlsNatively()) {
-      const hls = await this.deps.createHls()
+    const nativeHls = this.canPlayHlsNatively()
+    const audioOnly = stream.audioOnly === true
+    // Audio of a TV channel always prefers hls.js: only hls.js can be told to skip the HD picture.
+    let useNative = stream.format !== 'hls' || (nativeHls && !audioOnly)
+    if (!useNative) {
+      const hls = await this.deps.createHls({ lowestLevel: audioOnly })
       if (generation !== this.generation) {
         hls?.destroy()
         return
       }
-      if (!hls) {
+      if (hls) {
+        this.hls = hls
+        hls.onFatal((reason) => {
+          if (generation === this.generation) this.fail(reason)
+        })
+        hls.loadSource(stream.url)
+        hls.attachMedia(media)
+        if (generation !== this.generation) return
+      } else if (nativeHls) {
+        useNative = true
+      } else {
         this.fail('no-hls-support')
         return
       }
-      this.hls = hls
-      hls.onFatal((reason) => {
-        if (generation === this.generation) this.fail(reason)
-      })
-      hls.loadSource(stream.url)
-      hls.attachMedia(media)
-      if (generation !== this.generation) return
-    } else {
-      media.src = stream.url
     }
+    if (useNative) media.src = stream.url
     media.play().catch((e: unknown) => {
       if (generation !== this.generation) return
       // NotAllowedError: the browser wants a tap first. Not a stream failure.
