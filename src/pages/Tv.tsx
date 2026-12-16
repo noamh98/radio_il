@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { tvChannels } from '../data'
 import { tvCategories, tvCategoryLabels, type Station } from '../data/stations.schema'
 import { ExternalIcon, PlayIcon } from '../components/icons'
 import { Tabs } from '../components/Tabs'
+import { Alert } from '../components/Alert'
 import { TvPlayer } from '../components/TvPlayer'
+import { useMeteredConnection } from '../player/useMeteredConnection'
 import { toSections } from '../state/sections'
+import { scrollTopFor, stuckTopHeight } from './tvScroll'
 
 const sections = toSections(tvChannels, tvCategories, (c) => c.category)
 
@@ -23,6 +26,19 @@ function ChannelBadge({ channel }: { channel: Station }) {
 
 export default function Tv() {
   const [selected, setSelected] = useState<Station | null>(null)
+  const playerRef = useRef<HTMLDivElement>(null)
+  const metered = useMeteredConnection()
+
+  function choose(c: Station) {
+    // Same channel again: the player stays as it is (no reload), the page only scrolls to it.
+    if (selected?.id !== c.id) setSelected(c)
+    const box = playerRef.current
+    if (!box) return
+    const top = scrollTopFor(box.getBoundingClientRect().top, window.scrollY, stuckTopHeight() + 8)
+    if (top === window.scrollY) return
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top, behavior: calm ? 'auto' : 'smooth' })
+  }
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
@@ -32,7 +48,14 @@ export default function Tv() {
       </header>
 
       <main className="flex-1 px-4 pb-8">
-        <TvPlayer key={selected?.id} channel={selected} onClose={() => setSelected(null)} />
+        {metered && (
+          <div className="mb-3">
+            <Alert>אתה ברשת סלולרית. טלוויזיה צורכת הרבה נתונים.</Alert>
+          </div>
+        )}
+        <div ref={playerRef}>
+          <TvPlayer key={selected?.id} channel={selected} onClose={() => setSelected(null)} />
+        </div>
 
         {sections.map(({ key, items }) => (
           <section key={key} aria-labelledby={`category-${key}`}>
@@ -47,33 +70,46 @@ export default function Tv() {
             return (
               <li
                 key={c.id}
-                className={`flex min-h-18 items-center gap-3 rounded-2xl border bg-surface px-3 py-2 ${on ? 'border-accent' : 'border-line'}`}
+                className={`rounded-2xl border bg-surface ${on ? 'border-accent' : 'border-line'}`}
               >
-                <ChannelBadge channel={c} />
-                <div className="min-w-0 flex-1">
-                  <div className="text-base font-bold">{c.name}</div>
-                  <div className="text-[13px] text-muted">{hasStream ? 'שידור חי' : 'אין שידור פתוח לנגן חיצוני'}</div>
-                </div>
                 {hasStream ? (
                   <button
                     type="button"
-                    onClick={() => setSelected(c)}
+                    onClick={() => choose(c)}
                     aria-label={`צפייה ב${c.name}`}
                     aria-current={on ? 'true' : undefined}
-                    className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent"
+                    className="flex min-h-18 w-full items-center gap-3 rounded-2xl px-3 py-2 text-start"
                   >
-                    <PlayIcon />
+                    <ChannelBadge channel={c} />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-base font-bold">{c.name}</div>
+                      {on ? (
+                        <div className="text-[13px] font-medium text-live">מנגן עכשיו</div>
+                      ) : (
+                        <div className="text-[13px] text-muted">שידור חי</div>
+                      )}
+                    </div>
+                    <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent">
+                      <PlayIcon />
+                    </span>
                   </button>
                 ) : (
-                  <a
-                    href={c.officialUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-warn-line px-3.5 text-sm font-medium text-warn"
-                  >
-                    באתר הרשמי
-                    <ExternalIcon />
-                  </a>
+                  <div className="flex min-h-18 items-center gap-3 px-3 py-2">
+                    <ChannelBadge channel={c} />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-base font-bold">{c.name}</div>
+                      <div className="text-[13px] text-muted">אין שידור פתוח לנגן חיצוני</div>
+                    </div>
+                    <a
+                      href={c.officialUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-warn-line px-3.5 text-sm font-medium text-warn"
+                    >
+                      באתר הרשמי
+                      <ExternalIcon />
+                    </a>
+                  </div>
                 )}
               </li>
             )
