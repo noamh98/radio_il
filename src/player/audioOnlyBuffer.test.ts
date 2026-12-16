@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dropVideoStream, withoutVideoTrack, isMuxedPassthrough } from './audioOnlyBuffer'
+import { dropVideoStream, withoutVideoTrack, isMuxedPassthrough, shouldDropVideo } from './audioOnlyBuffer'
 
 describe('audioOnlyBuffer', () => {
   it('removes the video track and keeps audio', () => {
@@ -20,5 +20,12 @@ describe('audioOnlyBuffer', () => {
     expect(frag.elementaryStreams.video).toBeNull()
     expect(frag.elementaryStreams.audio).toEqual({ a: 1 })
     expect(() => dropVideoStream(null)).not.toThrow()
+  })
+
+  it('keeps a video-only payload (separate audio track), so hls.js does not wait forever', () => {
+    expect(shouldDropVideo({ video: {} })).toBe(false)
+    expect(shouldDropVideo({ audio: {}, video: {} })).toBe(true)
+    expect(shouldDropVideo({ audiovideo: {} })).toBe(false)
+    expect(shouldDropVideo({ audio: {} })).toBe(false)
   })
 })

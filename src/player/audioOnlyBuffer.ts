@@ -17,6 +17,15 @@ export function withoutVideoTrack(tracks: Record<string, unknown>): Record<strin
   return rest
 }
 
+/**
+ * Drop the video track only when the same payload also brings the audio (muxed TS). A payload with video
+ * alone comes from a master with a separate audio track: stripping it would leave hls.js waiting for a
+ * track that never comes (no SourceBuffer, silent stall), so that path stays as it was in 1.3.0.
+ */
+export function shouldDropVideo(tracks: Record<string, unknown>): boolean {
+  return 'video' in tracks && 'audio' in tracks && !('audiovideo' in tracks)
+}
+
 /** True when the payload is a muxed fMP4 `audiovideo` track: it cannot be split and stays as it is. */
 export function isMuxedPassthrough(tracks: Record<string, unknown>): boolean {
   return 'audiovideo' in tracks
@@ -45,7 +54,7 @@ export function createAudioOnlyBufferController(HlsClass: typeof Hls): HlsConfig
   const Base = HlsClass.DefaultConfig.bufferController as unknown as new (...args: unknown[]) => Record<string, (...args: never[]) => unknown>
   class AudioOnlyBufferController extends (Base as unknown as Constructor) {
     onBufferCodecs(event: unknown, data: Record<string, unknown>) {
-      if (isMuxedPassthrough(data) || !('video' in data)) return Base.prototype.onBufferCodecs.call(this, event as never, data as never)
+      if (!shouldDropVideo(data)) return Base.prototype.onBufferCodecs.call(this, event as never, data as never)
       const audioOnly = withoutVideoTrack(data)
       const result = Base.prototype.onBufferCodecs.call(this, event as never, audioOnly as never)
       if ('tracks' in audioOnly) data.tracks = audioOnly.tracks
