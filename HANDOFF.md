@@ -10,7 +10,7 @@
 
 ## Next step (read this first)
 
-Execute `docs/plans/radio-il-v1.3.md` (written 16.12.2026 by a Fable 5.2 planner, not yet approved).
+Execute `docs/plans/radio-il-v1.3.md` (improver + QA passed; owner approved 16.12.2026 with all recommendations; O-5 Cast device still unanswered).
 1. Show the owner, in Hebrew, the phase list and the open decisions O-1..O-5 with the recommendations.
 2. Wait for the owner's approval and decisions. Do not build before that.
 3. Build in the plan's waves with the `.claude/agents` (Sonnet builders, Haiku verify-runner; Fable is for
