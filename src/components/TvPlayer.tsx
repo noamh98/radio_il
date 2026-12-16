@@ -14,6 +14,7 @@ import {
   saveHeight,
   type QualityOption,
 } from './tvQuality'
+import { nextOnFail, retryIndex } from './tvRetry'
 
 /** Without playback after this long, the stream counts as failed. */
 export const TV_LOAD_LIMIT_MS = 20000
@@ -43,6 +44,8 @@ export function TvPlayer({ channel, onClose }: { channel: Station | null; onClos
   const videoRef = useRef<HTMLVideoElement>(null)
   const sectionRef = useRef<HTMLElement>(null)
   const [streamIndex, setStreamIndex] = useState(0)
+  // "Try again" bumps this: the effect restarts, from the first stream.
+  const [attempt, setAttempt] = useState(0)
   const [status, setStatus] = useState<Status>('loading')
   const hlsRef = useRef<Hls | null>(null)
   // The quality menu exists only while hls.js plays: the browser's own HLS gives no choice.
@@ -63,8 +66,23 @@ export function TvPlayer({ channel, onClose }: { channel: Station | null; onClos
 
     const fail = () => {
       if (disposed) return
-      if (streamIndex < channel.streams.length - 1) setStreamIndex(streamIndex + 1)
-      else setStatus('failed')
+      const step = nextOnFail(streamIndex, channel.streams.length)
+      if (step.action === 'next') {
+        setStreamIndex(step.index)
+        return
+      }
+      // Final failure: stop everything now, not only when the effect cleans up. Cleanup stays safe to run again.
+      window.clearInterval(stallCheck)
+      window.clearTimeout(timer)
+      hls?.destroy()
+      hls = null
+      hlsRef.current = null
+      claim.setPlaying(false)
+      video.pause()
+      video.removeAttribute('src')
+      video.load()
+      setQualities([])
+      setStatus('failed')
     }
     const timer = window.setTimeout(fail, TV_LOAD_LIMIT_MS)
 
@@ -191,7 +209,12 @@ export function TvPlayer({ channel, onClose }: { channel: Station | null; onClos
       video.removeAttribute('src')
       video.load()
     }
-  }, [channel, streamIndex])
+  }, [channel, streamIndex, attempt])
+
+  function retry() {
+    setStreamIndex(retryIndex())
+    setAttempt((n) => n + 1)
+  }
 
   function toggle() {
     const video = videoRef.current
@@ -301,8 +324,16 @@ export function TvPlayer({ channel, onClose }: { channel: Station | null; onClos
         <div className="mt-3">
           <Alert
             action={
-              channel.officialUrl && (
-                <a
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <button
+                  type="button"
+                  onClick={retry}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-warn-line px-4 text-sm font-medium text-warn"
+                >
+                  נסה שוב
+                </button>
+                {channel.officialUrl && (
+                  <a
                   href={channel.officialUrl}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -310,7 +341,8 @@ export function TvPlayer({ channel, onClose }: { channel: Station | null; onClos
                 >
                   לצפייה באתר הרשמי
                 </a>
-              )
+                )}
+              </div>
             }
           >
             הערוץ לא זמין כאן עכשיו.
