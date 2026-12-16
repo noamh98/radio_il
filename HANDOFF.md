@@ -4,7 +4,7 @@
 > radio, free TV channels, and the sound of every TV channel as radio.
 > **Stack:** Vite + React 19 + TypeScript + Tailwind v4 + hls.js, PWA, no server | **Language:** English
 > code / Hebrew RTL UI
-> **Live:** https://noamh98.github.io/radio_il/ · **Version:** 1.3.0 · **Last updated:** 2026-12-16
+> **Live:** https://noamh98.github.io/radio_il/ · **Version:** 1.3.1 · **Last updated:** 2026-12-16
 
 ---
 
@@ -121,6 +121,10 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
 - Rule (owner): every plan passes an improvement agent, then a QA agent, before the owner reviews it (AGENTS.md → Plan gate).
 
 ### 2026-12-16 (v1.3.0)
+- Released 1.3.1 (eb61764, deploy success): TV-as-audio gives MSE only the audio track (`audioOnlyBuffer.ts`),
+  so Android should keep it in the background (owner bug). Final review (Fable, one-time owner request): release;
+  its F1 fixed (video-only payload kept). Open notes: probe does not use the controller; no `backBufferLength`
+  on the engine; hls.js keeps loading for 60 s after pause. Owner must confirm background audio on the phone.
 - Owner idea, postponed ("another time"): a Claude Android widget whose ▶ buttons open a new `#/play/<id>` route
   that starts a station at once. A launcher widget without ▶ exists (artifact 66fiyWoJ7jFFCcyF3uwKbj, not in this repo).
 - Owner phone report, set tv-audio, v1.3.0 (Android 10, Chrome 159): 39/39 play. `audio=muxed` on all 39:
