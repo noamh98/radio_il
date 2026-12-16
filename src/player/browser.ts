@@ -1,4 +1,7 @@
+import { radioStations } from '../data'
 import { PlayerEngine, type HlsLike, type MediaLike } from './engine'
+import { attachMediaSession } from './mediaSession'
+import { neighbor } from './neighbors'
 
 async function createHls(): Promise<HlsLike | null> {
   const { default: Hls } = await import('hls.js')
@@ -28,6 +31,14 @@ export function createBrowserEngine(): PlayerEngine {
     setInterval: (fn, ms) => window.setInterval(fn, ms),
     clearInterval: (id) => window.clearInterval(id),
     random: Math.random,
+  })
+  attachMediaSession(engine, {
+    mediaSession: 'mediaSession' in navigator ? navigator.mediaSession : undefined,
+    MediaMetadata: window.MediaMetadata,
+    neighbor: (step) => {
+      const current = engine.getSnapshot().station
+      return current ? neighbor(radioStations, current, step) : null
+    },
   })
   window.addEventListener('online', () => engine.retryIfFailed())
   document.addEventListener('visibilitychange', () => {
