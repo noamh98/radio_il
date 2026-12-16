@@ -4,21 +4,27 @@
 > radio, free TV channels, and the sound of every TV channel as radio.
 > **Stack:** Vite + React 19 + TypeScript + Tailwind v4 + hls.js, PWA, no server | **Language:** English
 > code / Hebrew RTL UI
-> **Live:** https://noamh98.github.io/radio_il/ · **Version:** 1.2.0 · **Last updated:** 2026-12-16
+> **Live:** https://noamh98.github.io/radio_il/ · **Version:** 1.3.0 · **Last updated:** 2026-12-16
 
 ---
 
 ## Next step (read this first)
 
-Execute `docs/plans/radio-il-v1.3.md` (improver + QA passed; owner approved 16.12.2026 with all recommendations; O-5 Cast device still unanswered).
-1. Show the owner, in Hebrew, the phase list and the open decisions O-1..O-5 with the recommendations.
-2. Wait for the owner's approval and decisions. Do not build before that.
-3. Build in the plan's waves with the `.claude/agents` (Sonnet builders, Haiku verify-runner; Fable is for
-   planning only). One phase = one commit. Release 1.3.0 in phase 13.
-4. Still owed by the owner: the "טלוויזיה כשמע" phone report for 1.2.0 (shows `audio=rendition|muxed`).
+Version 1.3.0 is built (phases 1–12 and 13: docs + version) on branch `claude/plan-v1.3`; it is not on `main` yet.
+Owner phone checks come first (list: `docs/plans/radio-il-v1.3.md` section 11):
+1. Run the "טלוויזיה כשמע" check on `#/check` and send the report (still owed since 1.2.0; shows `audio=rendition|muxed`).
+2. Watch Kan 11 for ten minutes on cellular: count the "loading" spinners and note whether the channel fails.
+3. Walk the section-11 list (retry button, row scroll, offline notice, font offline, sleep timer in the mini player and in TV, TV-as-audio group, shortcuts, recent row, PiP).
+4. Open question O-5: does the owner have a Cast device? Phase 18 (Cast) waits for the answer.
+Then publish: merge to `main` (deploy runs on push). Write to the owner in Hebrew.
 
 ## Current state
 
+- 1.3.0 adds: TV retry button and teardown on final failure; stall indicator, one jump to the live edge, fail
+  after 15 s; whole-row play and scroll to the player; picture-in-picture button; app-wide sleep timer (mini
+  player and TV page); offline notice on every screen; one play/pause wording; self-hosted Heebo (no Google
+  Fonts); manifest shortcuts (last station, TV); "recently played" row; TV-as-audio group collapsed by
+  default; cancellable diagnostics probe; deploy skips docs-only pushes. Not proven on a phone yet.
 - All planned phases 0–6 are built and live. Owner's phone checks (Android 10, Chrome 159, v1.1.0):
   radio 47/47, TV 39/39, TV-as-audio 39/39 streams play.
 - Open owner reports / questions:
@@ -44,10 +50,10 @@ shared: TV claims it while open. A service worker precaches the shell only. Full
 ```
 src/
 ├── data/          # stations.json, tv.json, zod schema, derived TV-audio entries
-├── player/        # radio engine, browser wiring, Media Session, hls.js lowest level, sleep timer
-├── components/    # UI pieces + TvPlayer (video), tvQuality, update banner
+├── player/        # radio engine, browser wiring, Media Session, hls.js lowest level, sleep timer (+ app-wide store)
+├── components/    # UI pieces + TvPlayer (video), tvQuality/tvRetry/tvStall/tvPip, offline notice, update banner
 ├── pages/         # Home (radio), NowPlaying, Tv, Diagnostics (#/check)
-├── state/         # prefs (favorites, last station), search, sections
+├── state/         # prefs (favorites, last station, recent), search, sections
 └── diagnostics/   # probes and report for the 3 check sets
 scripts/           # verify.sh (the gate), check-pwa.cjs (Playwright PWA gate)
 .claude/hooks/     # Hebrew-only reply hooks
@@ -70,6 +76,8 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
 | `engine.ts` async steps | `generation` | A late hls.js import must not start sound after pause/stop/switch. Every await is followed by a generation check. |
 | `engine.ts` pause logic | `selfPausing` | The engine's own `media.pause()` fires `pause`; without the flag it is read as an outside pause (phone call). |
 | `TvPlayer.tsx` | `claimMediaSession` / engine subscription | Radio and TV must never play together; lock-screen buttons must control whatever is on screen. |
+| `tvStall.ts` | thresholds, `jumped` flag | Pure state machine for the TV stall check. One jump per stall; the constants (8 s jump, 15 s fail, 30 s re-arm) are tested. The native HLS path never jumps, it only fails. |
+| `sleepTimerStore.ts`, `sleepTimerInstance.ts` | `onSleepEnd` ↔ `Tv.tsx` | One timer for the app. At the end the engine pauses and `Tv.tsx` closes the player (a paused hls.js keeps loading the live list). Do not create a second timer. |
 | `vite.config.ts` workbox | `runtimeCaching: []` | A cached stream breaks live playback. `npm run check:pwa` proves no stream goes through the SW. |
 | `vite.config.ts` CSP | dev server | The CSP is build-only; adding it to `index.html` breaks `npm run dev`. |
 | `stations.json` / `tv.json` | ids | Ids are favorites keys in the owner's localStorage. Renaming an id silently drops a favorite. |
@@ -111,3 +119,10 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
 - Released 1.2.0: separate audio rendition for TV audio, data-cost line, cellular warning.
 - Planned: `docs/plans/radio-il-v1.3.md` (13 phases + later items), from an external QA report.
 - Rule (owner): every plan passes an improvement agent, then a QA agent, before the owner reviews it (AGENTS.md → Plan gate).
+
+### 2026-12-16 (v1.3.0)
+- Added (v1.3, phases 1–12): TV retry button and stall handling (`tvRetry.ts`, `tvStall.ts`), PiP (`tvPip.ts`),
+  row scroll (`pages/tvScroll.ts`), app-wide sleep timer (`sleepTimerStore.ts`, `sleepTimerInstance.ts`),
+  `OfflineNotice.tsx`, `playButtonLabel.ts`, `Prefs.recent`, manifest shortcuts, self-hosted Heebo
+  (`@fontsource-variable/heebo`), cancellable probe, deploy `paths-ignore`.
+- Released 1.3.0 in docs and `package.json` (phase 13). Branch `claude/plan-v1.3`; owner phone checks pending.

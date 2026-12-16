@@ -22,6 +22,14 @@ description: Use when touching playback — src/player/* (engine, browser wiring
 | TV audio (`audioOnly`) | hls.js always; a separate audio track of the master is played alone (`audioRendition.ts`); else `lowestLevel.ts` caps to the cheapest level (audio-only level first). A track that never starts falls back at once. |
 | TV video | hls.js first (live buffer: `liveSyncDurationCount 4`, `maxBufferLength 30`), native only without MSE |
 
+## TV stall and picture-in-picture (`tvStall.ts`, `tvPip.ts`)
+- `stallStep` is pure: time is passed in, nothing reads a clock. Tests drive it with numbers.
+- One jump to the live edge per stall (`jumped` flag), after `TV_JUMP_AFTER_MS`; fail after `TV_STALL_LIMIT_MS`.
+  Moving for `TV_REARM_AFTER_MS` gives the jump back. A tick gap over `TV_GAP_RESET_MS` (background) restarts the measure.
+- Thresholds are constants, never inline numbers. A paused video never fails.
+- The native HLS path (`canJump` false) never jumps: it only fails.
+- PiP: `canPip` gates the button; every cleanup (close, channel change, unmount) calls `leavePip`, which exits only if PiP shows this video.
+
 ## Radio ↔ TV ↔ lock screen
 - TV start → `getEngine().pause()`; engine becomes active → TV video pauses.
 - `claimMediaSession` gives the TV the lock-screen buttons; `release()` restores the radio handlers.

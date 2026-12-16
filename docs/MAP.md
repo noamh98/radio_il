@@ -13,15 +13,21 @@ Task → the files to read and change. Paths only; read the symbol, not the whol
 | Data cost of TV audio (level choice) | `src/player/lowestLevel.ts` (also used by `src/diagnostics/probe.ts`) |
 | Lock screen / headset buttons | `src/player/mediaSession.ts` (+ `claimMediaSession` use in `TvPlayer.tsx`) |
 | Next / previous order | `src/player/neighbors.ts`, `orderStations` in `src/state/prefs.ts` |
-| Sleep timer | `src/player/sleepTimer.ts`, `src/components/SleepTimerButton.tsx` |
+| Sleep timer | `src/player/sleepTimer.ts`, `sleepTimerStore.ts`, `sleepTimerInstance.ts` (one app-wide timer), `src/components/SleepTimerButton.tsx`; `Tv.tsx` closes the player at the end |
 | Favorites, last station | `src/state/prefs.ts`, `src/components/StarButton.tsx`, `src/pages/Home.tsx` |
 | Search | `src/state/search.ts`, `src/pages/Home.tsx` |
 | Long-list sections | `src/state/sections.ts`, `src/pages/Home.tsx`, `src/pages/Tv.tsx` |
 | Radio home screen | `src/pages/Home.tsx`, `src/components/MiniPlayer.tsx` |
 | Full player screen | `src/pages/NowPlaying.tsx`, `PlayButton.tsx`, `StatusChip.tsx` |
 | TV screen, TV playback, quality menu | `src/pages/Tv.tsx`, `src/components/TvPlayer.tsx`, `tvQuality.ts` |
+| TV retry / stall / picture-in-picture | `src/components/tvRetry.ts`, `tvStall.ts`, `tvPip.ts` (+ tests) |
+| TV row scroll to the player | `src/pages/tvScroll.ts` |
+| No-network notice | `src/components/OfflineNotice.tsx`, `useOnline.ts` |
+| Play / pause wording | `src/components/playButtonLabel.ts` |
+| Recently played row | `recent` in `src/state/prefs.ts`, `src/pages/Home.tsx` |
+| Home-screen shortcuts | `vite.config.ts` (`manifest.shortcuts`) |
 | Stream checks (`#/check`) | `src/pages/Diagnostics.tsx`, `src/diagnostics/{sets,probe,summary}.ts` |
-| Colours, fonts, focus | `src/index.css` (`@theme` tokens) |
+| Colours, fonts, focus | `src/index.css` (`@theme` tokens; Heebo from `@fontsource-variable/heebo`) |
 | Icons | `src/components/icons.tsx` (inline SVG; `BackIcon` points right) |
 | Error / warning box | `src/components/Alert.tsx` (amber, inline) |
 | Routes | `src/App.tsx` (hash routes) |
@@ -30,7 +36,7 @@ Task → the files to read and change. Paths only; read the symbol, not the whol
 | Version line | `src/version.ts`, `src/components/VersionTag.tsx`, `package.json` `version` |
 | PWA gate (no stream through the SW, offline shell) | `scripts/check-pwa.cjs` |
 | Validation ladder | `scripts/verify.sh` |
-| Deploy | `.github/workflows/deploy.yml` (push to `main`) |
+| Deploy | `.github/workflows/deploy.yml` (push to `main`; `paths-ignore` skips docs-only pushes) |
 | Hooks (Hebrew replies, bash guard, design gate, session start) | `.claude/settings.json`, `.claude/hooks/` (`selftest.sh`) |
 | Agents, skills, commands for AI sessions | `.claude/agents/`, `.claude/skills/`, `.claude/commands/` |
 | Product decisions, legal limits, phone results | `docs/plans/radio-il-v1.md` |

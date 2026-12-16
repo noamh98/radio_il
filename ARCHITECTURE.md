@@ -51,13 +51,17 @@ Hosting: GitHub Pages, built and deployed by `.github/workflows/deploy.yml` on p
   lets the TV take them over and hand them back.
 - **Depends on:** engine snapshot, `neighbor()` with favorites-first order from `state/prefs.ts`.
 
-### TV — `src/components/TvPlayer.tsx`, `tvQuality.ts`, `src/pages/Tv.tsx`
+### TV — `src/components/TvPlayer.tsx`, `tvQuality.ts`, `tvRetry.ts`, `tvStall.ts`, `tvPip.ts`, `src/pages/Tv.tsx`, `tvScroll.ts`
 - **Responsibility:** one `<video>`, hls.js-first (live buffer, one media/network recovery), quality
-  menu (saved as height), stall check, fullscreen + landscape, amber failure alert with official link.
+  menu (saved as height), fullscreen + landscape, amber failure alert with official link. `tvRetry.ts`: next stream, then teardown + retry button. `tvStall.ts`: pure stall check (indicator, one jump to the live edge, fail after 15 s). `tvPip.ts`: picture-in-picture where supported, closed on cleanup. `tvScroll.ts`: scroll to the player below sticky bars.
 - **Does NOT:** play in the background (expected) or share the radio's media element.
 
+### Sleep timer — `src/player/sleepTimer.ts`, `sleepTimerStore.ts`, `sleepTimerInstance.ts`
+- One app-wide timer (mini player and TV page share it). At the end the engine pauses and `onSleepEnd`
+  listeners run; `Tv.tsx` uses one to close the TV player.
+
 ### State — `src/state/`
-- `prefs.ts`: favorites order + last station, one versioned localStorage key, never throws.
+- `prefs.ts`: favorites order + last station + recent list, one versioned localStorage key, never throws.
 - `search.ts`: Hebrew quote-insensitive matching. `sections.ts`: grouping of long lists.
 
 ### Diagnostics — `src/diagnostics/`, `src/pages/Diagnostics.tsx`
@@ -76,6 +80,7 @@ Hosting: GitHub Pages, built and deployed by `.github/workflows/deploy.yml` on p
 - `lowestLevel.ts` ↔ `audioRendition.ts` ↔ `browser.ts` ↔ `diagnostics/probe.ts` — one audio choice for play and probe.
 - `stations.schema.ts` ↔ both JSON files ↔ `groupLabels` / category labels in the UI.
 - `TvPlayer.tsx` ↔ `mediaSession.ts` (`claimMediaSession`) ↔ engine subscription.
+- `sleepTimerStore.ts` (`onSleepEnd`) ↔ `Tv.tsx`: the timer end must close the TV player.
 
 **Intentionally isolated:**
 - Engine ↔ React: the engine is plain TypeScript; React reads it through `useSyncExternalStore`.
@@ -89,4 +94,3 @@ Hosting: GitHub Pages, built and deployed by `.github/workflows/deploy.yml` on p
 | Station CDNs (see diagram) | Icecast MP3/AAC, HLS | none | Some block CORS — fine for `<audio>`, fatal for hls.js. Kan radio HLS playlists fail to parse: MP3 only. |
 | FreeTV (`r.il.cdn-redge.media/.../freetv/`) | HLS | none | Distributor streams, owner decision for personal use. Paid sports channels excluded. |
 | GitHub Pages | static hosting | Actions OIDC | `github-pages` environment: `main` only. |
-| Google Fonts | CSS + fonts | none | Heebo; allowed by the CSP; offline falls back to system fonts. |

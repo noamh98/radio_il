@@ -49,13 +49,22 @@ Pages. The `github-pages` environment allows `main` only. The site is public; th
   with the diagnostics probe. The path and bitrate are a small store beside the snapshot
   (`engine.getAudioInfo`, `useAudioInfo`); `NowPlaying` shows the data cost and a cellular notice (`dataCost.ts`). TV (`TvPlayer.tsx`) is
   hls.js-first with a larger live buffer, one media/network recovery attempt, and a quality menu
-  (`tvQuality.ts`; the choice is saved as a height, not an index).
+  (`tvQuality.ts`; the choice is saved as a height, not an index). On a failed stream `tvRetry.ts` tries
+  the next one; after the last the connection is torn down and a retry button starts again from the first.
+  `tvStall.ts` (pure) shows a stall, makes one jump to the live edge after 8 s (hls.js only), and fails
+  after 15 s. A picture-in-picture button (`tvPip.ts`) shows only where the browser allows it; PiP is
+  closed on cleanup. A tap on a TV row plays and scrolls to the player (`pages/tvScroll.ts`).
 - **Media Session** (`mediaSession.ts`): lock-screen controls drive the radio engine. While a TV channel
   is open, `TvPlayer` claims the session (`claimMediaSession`) and releases it on close. Radio and TV
   never play together: TV pauses the engine; the engine starting pauses the TV video.
 - **State**: `src/state/prefs.ts` (favorites order + last station, one versioned localStorage key,
   corrupt data falls back to defaults), `search.ts` (ignores Hebrew geresh/gershayim/quote differences),
-  `sections.ts` (grouping for long lists). `player/sleepTimer.ts` pauses the engine at the end.
+  `sections.ts` (grouping for long lists). `Prefs.recent` keeps the last played stations (the home row skips favorites).
+  `player/sleepTimer.ts` is the timer; `sleepTimerStore.ts` / `sleepTimerInstance.ts` make it one app-wide
+  instance (mini player and TV page): at the end the engine pauses and `Tv.tsx` closes its player.
+- **Fonts and CI**: Heebo is self-hosted (`@fontsource-variable/heebo`, precached, no Google Fonts, no
+  external font request). `deploy.yml` has `paths-ignore` for `docs/**`, `**/*.md`, `.claude/**`: a docs-only
+  push does not publish. The manifest has two shortcuts (last station, TV).
 - **Routing**: hash routes in `App.tsx` — `#/` radio, `#/now` full player, `#/tv`, `#/check`.
   No router library; the Android back button works through the hash.
 - **Diagnostics** (`#/check`, `src/diagnostics/`): three sets — radio, TV, TV as audio — probed from
