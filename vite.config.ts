@@ -23,8 +23,8 @@ const buildDate = new Intl.DateTimeFormat('he-IL', { timeZone: 'Asia/Jerusalem',
 const CSP = [
   "default-src 'self'",
   "script-src 'self'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  'font-src https://fonts.gstatic.com',
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
   "img-src 'self' data:",
   'media-src https: blob:',
   'connect-src https:',
@@ -78,7 +78,7 @@ export default defineConfig({
       },
       workbox: {
         // Precache the app shell only. No runtime caching: a stream must never go through the cache.
-        globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,webmanifest,woff2}'],
         runtimeCaching: [],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
