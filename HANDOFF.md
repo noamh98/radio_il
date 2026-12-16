@@ -121,6 +121,10 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
 - Rule (owner): every plan passes an improvement agent, then a QA agent, before the owner reviews it (AGENTS.md → Plan gate).
 
 ### 2026-12-16 (v1.3.0)
+- Owner phone report, set tv-audio, v1.3.0 (Android 10, Chrome 159): 39/39 play. `audio=muxed` on all 39:
+  no channel has a separate audio rendition, so 1.2.0's rendition path is unused today. Lowest video level
+  costs ~206–562 MB/h. Outliers: `reality-13` (~1.7 GB/h) and `vacation-13` (~0.8 GB/h) are media playlists
+  (`index_1.m3u8`, `index_2.m3u8`), so no level can be capped; the master `index.m3u8` is untested.
 - Added (v1.3, phases 1–12): TV retry button and stall handling (`tvRetry.ts`, `tvStall.ts`), PiP (`tvPip.ts`),
   row scroll (`pages/tvScroll.ts`), app-wide sleep timer (`sleepTimerStore.ts`, `sleepTimerInstance.ts`),
   `OfflineNotice.tsx`, `playButtonLabel.ts`, `Prefs.recent`, manifest shortcuts, self-hosted Heebo
