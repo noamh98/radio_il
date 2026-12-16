@@ -61,9 +61,11 @@ export default function Tv() {
         <div ref={playerRef}>
           <TvPlayer key={selected?.id} channel={selected} onClose={() => setSelected(null)} onFailedChange={setFailed} />
         </div>
-        <div className="pt-3">
-          <SleepTimerButton above />
-        </div>
+        {selected && (
+          <div className="pt-3">
+            <SleepTimerButton above />
+          </div>
+        )}
 
         {sections.map(({ key, items }) => (
           <section key={key} aria-labelledby={`category-${key}`}>
