@@ -54,7 +54,7 @@ Hosting: GitHub Pages, built and deployed by `.github/workflows/deploy.yml` on p
 ### TV — `src/components/TvPlayer.tsx`, `tvQuality.ts`, `tvRetry.ts`, `tvStall.ts`, `tvPip.ts`, `src/pages/Tv.tsx`, `tvScroll.ts`
 - **Responsibility:** one `<video>`, hls.js-first (live buffer, one media/network recovery), quality
   menu (saved as height), fullscreen + landscape, amber failure alert with official link. `tvRetry.ts`: next stream, then teardown + retry button. `tvStall.ts`: pure stall check (indicator, one jump to the live edge, fail after 15 s). `tvPip.ts`: picture-in-picture where supported, closed on cleanup. `tvScroll.ts`: scroll to the player below sticky bars.
-- **Does NOT:** play in the background (expected) or share the radio's media element.
+- **Does NOT:** play in the background, except in the picture-in-picture window (it keeps downloading video there), or share the radio's media element.
 
 ### Sleep timer — `src/player/sleepTimer.ts`, `sleepTimerStore.ts`, `sleepTimerInstance.ts`
 - One app-wide timer (mini player and TV page share it). At the end the engine pauses and `onSleepEnd`

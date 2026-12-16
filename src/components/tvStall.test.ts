@@ -110,4 +110,29 @@ describe('stallStep', () => {
     const second = run(r.state, 50000, 60000, () => 999)
     expect(second.actions.filter((a) => a.action === 'jump')).toHaveLength(1)
   })
+
+  it('the jump itself is not movement: a frozen stream still fails 15 s after it froze', () => {
+    let state = started()
+    state = stallStep(state, { now: T0 + 1, currentTime: 1, paused: false, canJump: true, event: 'waiting' }).state
+    // Frozen at 1; the jump at 8 s moves the position to 50 once (the seek), then it stays frozen.
+    const { actions } = run(state, 2000, 30000, (t) => (t >= 10000 ? 50 : 1))
+    expect(actions[0]).toEqual({ at: 8000, action: 'jump' })
+    const failAt = actions.find((a) => a.action === 'fail')?.at
+    expect(failAt).toBeDefined()
+    expect(failAt).toBeLessThanOrEqual(TV_STALL_LIMIT_MS + 2000)
+  })
+
+  it('the spinner stays on after the jump while the picture is frozen', () => {
+    let state = started()
+    state = stallStep(state, { now: T0 + 1, currentTime: 1, paused: false, canJump: true, event: 'waiting' }).state
+    const { state: after } = run(state, 2000, 12000, (t) => (t >= 10000 ? 50 : 1))
+    expect(after.stalled).toBe(true)
+  })
+
+  it('real movement after the jump counts again', () => {
+    // Frozen until the jump, then the seek to 50, then it plays on from 50.
+    const { state, actions } = run(started(), 2000, 40000, (t) => (t < 10000 ? 1 : 50 + Math.max(0, t - 10000) / 1000))
+    expect(actions.map((a) => a.action)).toEqual(['jump'])
+    expect(state.stalled).toBe(false)
+  })
 })

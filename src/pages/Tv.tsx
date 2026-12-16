@@ -34,7 +34,11 @@ export default function Tv() {
 
   function choose(c: Station) {
     // Same channel again: the player stays as it is (no reload), the page only scrolls to it.
-    if (selected?.id !== c.id) setSelected(c)
+    if (selected?.id !== c.id) {
+      // The old channel's failure must not flash on the new row.
+      setFailed(false)
+      setSelected(c)
+    }
     const box = playerRef.current
     if (!box) return
     const top = scrollTopFor(box.getBoundingClientRect().top, window.scrollY, stuckTopHeight() + 8)
@@ -59,7 +63,7 @@ export default function Tv() {
           </div>
         )}
         <div ref={playerRef}>
-          <TvPlayer key={selected?.id} channel={selected} onClose={() => setSelected(null)} onFailedChange={setFailed} />
+          <TvPlayer key={selected?.id} channel={selected} onClose={() => { setFailed(false); setSelected(null) }} onFailedChange={setFailed} />
         </div>
         {selected && (
           <div className="pt-3">

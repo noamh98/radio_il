@@ -332,7 +332,7 @@ export function TvPlayer({
           <button type="button" onClick={() => void fullscreen()} aria-label="מסך מלא" className={buttonClass}>
             <FullscreenIcon />
           </button>
-          {pipOk && (
+          {pipOk && status !== 'failed' && (
             <button type="button" onClick={() => videoRef.current && void enterPip(videoRef.current)} aria-label="חלון צף" className={buttonClass}>
               <PipIcon />
             </button>
