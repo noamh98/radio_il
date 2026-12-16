@@ -121,6 +121,8 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
 - Rule (owner): every plan passes an improvement agent, then a QA agent, before the owner reviews it (AGENTS.md → Plan gate).
 
 ### 2026-12-16 (v1.3.0)
+- Owner idea, postponed ("another time"): a Claude Android widget whose ▶ buttons open a new `#/play/<id>` route
+  that starts a station at once. A launcher widget without ▶ exists (artifact 66fiyWoJ7jFFCcyF3uwKbj, not in this repo).
 - Owner phone report, set tv-audio, v1.3.0 (Android 10, Chrome 159): 39/39 play. `audio=muxed` on all 39:
   no channel has a separate audio rendition, so 1.2.0's rendition path is unused today. Lowest video level
   costs ~206–562 MB/h. Outliers: `reality-13` (~1.7 GB/h) and `vacation-13` (~0.8 GB/h) are media playlists
