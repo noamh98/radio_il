@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Station } from '../data/stations.schema'
 import type { PlayerEngine, PlayerState, Snapshot } from './engine'
-import { attachMediaSession, type MediaSessionLike } from './mediaSession'
+import { attachMediaSession, claimMediaSession, type MediaSessionLike } from './mediaSession'
 
 const station = (id: string, group: Station['group'] = 'public'): Station => ({
   id, name: `Name ${id}`, short: id, color: '#FFFFFF', group,
@@ -154,5 +154,57 @@ describe('attachMediaSession', () => {
     expect(() => engine.set({ state: 'playing', station: a })).not.toThrow()
     expect(engine.listeners.size).toBe(0)
     expect(() => off()).not.toThrow()
+  })
+})
+
+describe('claimMediaSession (TV)', () => {
+  it('the TV takes play, pause and stop while it is open', () => {
+    const { engine, session } = setup()
+    const tv = { play: vi.fn(), pause: vi.fn(), stop: vi.fn() }
+    claimMediaSession(session, FakeMetadata as never, { title: 'כאן 11', artist: 'טלוויזיה' }, tv)
+    session.handlers.get('pause')?.()
+    session.handlers.get('play')?.()
+    expect(tv.pause).toHaveBeenCalledOnce()
+    expect(tv.play).toHaveBeenCalledOnce()
+    expect(engine.pause).not.toHaveBeenCalled()
+    expect(engine.resume).not.toHaveBeenCalled()
+    expect(session.handlers.get('nexttrack')).toBeNull()
+    expect((session.metadata as FakeMetadata).init.title).toBe('כאן 11')
+  })
+
+  it('radio changes do not overwrite the TV metadata while claimed', () => {
+    const { engine, session } = setup()
+    const claim = claimMediaSession(session, FakeMetadata as never, { title: 'TV', artist: 'x' }, { play: vi.fn(), pause: vi.fn(), stop: vi.fn() })
+    claim.setPlaying(true)
+    engine.set({ state: 'paused', station: a })
+    expect((session.metadata as FakeMetadata).init.title).toBe('TV')
+    expect(session.playbackState).toBe('playing')
+    claim.release()
+  })
+
+  it('release gives the controls and the metadata back to the radio', () => {
+    const { engine, session } = setup()
+    engine.set({ state: 'paused', station: a })
+    const claim = claimMediaSession(session, FakeMetadata as never, { title: 'TV', artist: 'x' }, { play: vi.fn(), pause: vi.fn(), stop: vi.fn() })
+    claim.release()
+    session.handlers.get('play')?.()
+    expect(engine.resume).toHaveBeenCalledOnce()
+    expect((session.metadata as FakeMetadata).init.title).toBe('Name a')
+    expect(session.playbackState).toBe('paused')
+  })
+
+  it('a second release does nothing', () => {
+    const { session } = setup()
+    const claim = claimMediaSession(session, FakeMetadata as never, { title: 'TV', artist: 'x' }, { play: vi.fn(), pause: vi.fn(), stop: vi.fn() })
+    claim.release()
+    session.metadata = 'kept'
+    claim.release()
+    expect(session.metadata).toBe('kept')
+  })
+
+  it('no media session: no crash', () => {
+    const claim = claimMediaSession(undefined, undefined, { title: 'TV', artist: 'x' }, { play: vi.fn(), pause: vi.fn(), stop: vi.fn() })
+    claim.setPlaying(true)
+    claim.release()
   })
 })

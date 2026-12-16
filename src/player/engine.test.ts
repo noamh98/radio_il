@@ -322,6 +322,47 @@ describe('engine pause', () => {
   })
 })
 
+describe('engine races (final review)', () => {
+  it('pause while hls.js is still loading: nothing starts afterwards', async () => {
+    engine.play(hlsStation)
+    engine.pause()
+    await flush()
+    expect(engine.getSnapshot().state).toBe('paused')
+    expect(media.playCalls).toBe(0)
+    expect(hlsInstances.every((h) => h.destroyed)).toBe(true)
+  })
+
+  it('stop while hls.js is still loading: nothing starts afterwards', async () => {
+    engine.play(hlsStation)
+    engine.stop()
+    await flush()
+    expect(engine.getSnapshot().state).toBe('idle')
+    expect(media.playCalls).toBe(0)
+  })
+
+  it('NotAllowedError is a real pause: the connection closes after a minute', async () => {
+    const err = new Error('needs gesture')
+    err.name = 'NotAllowedError'
+    media.playResult = () => Promise.reject(err)
+    engine.play(twoStreams)
+    await flush()
+    expect(media.src).toBe('https://one.example/live.mp3')
+    await vi.advanceTimersByTimeAsync(TEARDOWN_AFTER_PAUSE_MS)
+    expect(engine.getSnapshot().state).toBe('paused')
+    expect(media.src).toBe('')
+    expect(media.playCalls).toBe(1)
+  })
+
+  it('an outside pause while loading wins over the watchdog', async () => {
+    engine.play(twoStreams)
+    await flush()
+    media.emit('pause')
+    await vi.advanceTimersByTimeAsync(LOAD_LIMIT_MS + 5000)
+    expect(engine.getSnapshot().state).toBe('paused')
+    expect(media.playCalls).toBe(1)
+  })
+})
+
 describe('engine hls', () => {
   it('uses hls.js when the browser has no native HLS', async () => {
     engine.play(hlsStation)

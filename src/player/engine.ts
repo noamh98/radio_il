@@ -95,12 +95,11 @@ export class PlayerEngine {
   /** Pause keeps the media notification. The connection closes later. */
   pause(): void {
     if (this.snapshot.state === 'idle' || this.snapshot.state === 'paused') return
-    this.clearTimers()
+    this.generation += 1 // a connection still waiting for hls.js must not start
     this.selfPausing = true
     this.deps.media.pause()
     this.selfPausing = false
-    this.set({ state: 'paused' })
-    this.teardownTimer = this.deps.setTimeout(() => this.release(), TEARDOWN_AFTER_PAUSE_MS)
+    this.enterPaused()
   }
 
   /** Always reconnects: a live stream must not replay an old buffer. */
@@ -116,6 +115,7 @@ export class PlayerEngine {
   }
 
   stop(): void {
+    this.generation += 1
     this.clearTimers()
     this.release()
     this.set({ state: 'idle', station: null, lastError: null })
@@ -153,13 +153,17 @@ export class PlayerEngine {
       })
       hls.loadSource(stream.url)
       hls.attachMedia(media)
+      if (generation !== this.generation) return
     } else {
       media.src = stream.url
     }
     media.play().catch((e: unknown) => {
       if (generation !== this.generation) return
       // NotAllowedError: the browser wants a tap first. Not a stream failure.
-      if (e instanceof Error && e.name === 'NotAllowedError') this.set({ state: 'paused', lastError: e.name })
+      if (e instanceof Error && e.name === 'NotAllowedError') {
+        this.set({ lastError: e.name })
+        this.enterPaused()
+      }
       else if (e instanceof Error && e.name === 'AbortError') return
       else this.fail(e instanceof Error ? e.name : 'play-rejected')
     })
@@ -189,7 +193,13 @@ export class PlayerEngine {
   private onOutsidePause(): void {
     if (this.selfPausing) return
     const { state } = this.snapshot
-    if (state !== 'playing') return
+    if (state !== 'playing' && state !== 'loading' && state !== 'reconnecting') return
+    this.generation += 1
+    this.enterPaused()
+  }
+
+  /** Paused: no watchdog, no retry, and the connection closes after a minute. */
+  private enterPaused(): void {
     this.clearTimers()
     this.set({ state: 'paused' })
     this.teardownTimer = this.deps.setTimeout(() => this.release(), TEARDOWN_AFTER_PAUSE_MS)

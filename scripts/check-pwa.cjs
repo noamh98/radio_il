@@ -28,7 +28,7 @@ for (const size of ['192x192', '512x512']) {
 
 ;(async () => {
   const port = 4174
-  const server = spawn('npx', ['vite', 'preview', '--port', String(port), '--strictPort'], { cwd: path.join(__dirname, '..') })
+  const server = spawn('npx', ['vite', 'preview', '--port', String(port), '--strictPort'], { cwd: path.join(__dirname, '..'), detached: true })
   await new Promise((r) => setTimeout(r, 2500))
   const browser = await chromium.launch()
   try {
@@ -50,7 +50,7 @@ for (const size of ['192x192', '512x512']) {
     const controlled = await page.evaluate(() => !!navigator.serviceWorker.controller)
     if (!controlled) fail('service worker does not control the page')
 
-    await page.getByRole('button', { name: /כאן ב'/ }).click()
+    await page.getByRole('button', { name: "כאן ב' תאגיד השידור", exact: true }).click()
     await page.waitForTimeout(3000)
     if (pageStreamRequests.length === 0) fail('no stream request seen at all: the check proves nothing')
     if (swStreamRequests.length > 0) fail(`service worker handled stream requests: ${swStreamRequests.join(', ')}`)
@@ -64,7 +64,7 @@ for (const size of ['192x192', '512x512']) {
     console.log(`check-pwa: page stream requests ${pageStreamRequests.length}, through service worker ${swStreamRequests.length}`)
   } finally {
     await browser.close()
-    server.kill()
+    process.kill(-server.pid) // the whole group: npx and the vite process under it
   }
   if (!process.exitCode) console.log('check-pwa: PASS')
 })()
