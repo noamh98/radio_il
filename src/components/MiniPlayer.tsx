@@ -1,5 +1,6 @@
 import { getEngine, usePlayer } from '../player/usePlayer'
 import { PlayButton } from './PlayButton'
+import { SleepTimerButton } from './SleepTimerButton'
 import { StationBadge } from './StationBadge'
 import { StatusChip } from './StatusChip'
 
@@ -17,6 +18,7 @@ export function MiniPlayer() {
             <StatusChip state={state} compact />
           </div>
         </a>
+        <SleepTimerButton compact />
         <PlayButton state={state} stationName={station.name} onClick={() => getEngine().toggle()} />
       </div>
     </div>

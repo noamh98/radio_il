@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { tvChannels } from '../data'
 import { tvCategories, tvCategoryLabels, type Station } from '../data/stations.schema'
 import { ExternalIcon, PlayIcon } from '../components/icons'
 import { Tabs } from '../components/Tabs'
 import { Alert } from '../components/Alert'
+import { SleepTimerButton } from '../components/SleepTimerButton'
 import { TvPlayer } from '../components/TvPlayer'
+import { sleepTimer } from '../player/sleepTimerInstance'
 import { useMeteredConnection } from '../player/useMeteredConnection'
 import { toSections } from '../state/sections'
 import { scrollTopFor, stuckTopHeight } from './tvScroll'
@@ -40,6 +42,8 @@ export default function Tv() {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     window.scrollTo({ top, behavior: calm ? 'auto' : 'smooth' })
   }
+  // End of the sleep timer closes the TV: a paused hls.js keeps loading the live list (D-3).
+  useEffect(() => sleepTimer.onSleepEnd(() => setSelected(null)), [])
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
@@ -56,6 +60,9 @@ export default function Tv() {
         )}
         <div ref={playerRef}>
           <TvPlayer key={selected?.id} channel={selected} onClose={() => setSelected(null)} onFailedChange={setFailed} />
+        </div>
+        <div className="pt-3">
+          <SleepTimerButton above />
         </div>
 
         {sections.map(({ key, items }) => (
