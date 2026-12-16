@@ -2,6 +2,7 @@ import { radioStations } from '../data'
 import { PlayerEngine, type HlsLike, type HlsOptions, type MediaLike } from './engine'
 import { resolveAudioRendition } from './audioRendition'
 import { capToCheapestLevel, lowestLevelConfig, watchBitrate } from './lowestLevel'
+import { createAudioOnlyBufferController } from './audioOnlyBuffer'
 import { attachMediaSession } from './mediaSession'
 import { neighbor } from './neighbors'
 import { orderStations, prefsStore } from '../state/prefs'
@@ -9,7 +10,11 @@ import { orderStations, prefsStore } from '../state/prefs'
 async function createHls({ lowestLevel }: HlsOptions): Promise<HlsLike | null> {
   const { default: Hls } = await import('hls.js')
   if (!Hls.isSupported()) return null
-  const hls = new Hls(lowestLevel ? lowestLevelConfig : { lowLatencyMode: false })
+  const hls = new Hls(
+    lowestLevel
+      ? { ...lowestLevelConfig, bufferController: createAudioOnlyBufferController(Hls) }
+      : { lowLatencyMode: false },
+  )
   if (lowestLevel) capToCheapestLevel(Hls, hls)
   return {
     loadSource: (url) => hls.loadSource(url),

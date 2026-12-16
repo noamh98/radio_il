@@ -133,3 +133,4 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
 - Final review (opus) fixes: the live-edge jump no longer counts as movement (dead stream fails at 15 s), PiP hidden
   after failure, no stale failed label. Published 1.3.0: commit 36516b1 on `main`, deploy run success.
 - Rule (owner): plan improver, plan QA and the final pre-release review run on opus (AGENTS.md → Plan gate).
+- 2026-12-16: TV-as-audio (audioOnly) now feeds only audio to MSE (`audioOnlyBuffer.ts`, wired in `browser.ts` createHls): a muxed TS stream gave the engine element a video SourceBuffer and Android Chrome pauses such media in the background.
