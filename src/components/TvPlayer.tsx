@@ -15,12 +15,10 @@ import {
   type QualityOption,
 } from './tvQuality'
 import { nextOnFail, retryIndex } from './tvRetry'
+import { initialStall, stallStep, TV_STALL_TICK_MS, type StallInput, type StallState } from './tvStall'
 
 /** Without playback after this long, the stream counts as failed. */
 export const TV_LOAD_LIMIT_MS = 20000
-/** Playing, but the picture has not moved for this long: the stream is stuck. */
-export const TV_STALL_LIMIT_MS = 15000
-
 type Status = 'loading' | 'playing' | 'paused' | 'failed'
 
 /** Smooth live playback before low delay: stay about four segments behind the live edge and keep a deep buffer. */
@@ -56,6 +54,8 @@ export function TvPlayer({
   // "Try again" bumps this: the effect restarts, from the first stream.
   const [attempt, setAttempt] = useState(0)
   const [status, setStatus] = useState<Status>('loading')
+  // Playing, but the picture waits for data: the loading overlay shows again.
+  const [stalled, setStalled] = useState(false)
   const hlsRef = useRef<Hls | null>(null)
 
   useEffect(() => {
@@ -73,6 +73,7 @@ export function TvPlayer({
     let disposed = false
     let hls: Hls | null = null
     setStatus('loading')
+    setStalled(false)
     setQualities([])
     setQuality(AUTO_QUALITY)
     setAutoLabel('')
@@ -95,6 +96,7 @@ export function TvPlayer({
       video.removeAttribute('src')
       video.load()
       setQualities([])
+      setStalled(false)
       setStatus('failed')
     }
     const timer = window.setTimeout(fail, TV_LOAD_LIMIT_MS)
@@ -114,26 +116,38 @@ export function TvPlayer({
       },
     )
 
-    // Stall check: the position must move while playing.
-    let started = false
-    let lastTime = -1
-    let lastMoveAt = Date.now()
-    const stallCheck = window.setInterval(() => {
-      if (!started || video.paused) return
-      if (video.currentTime !== lastTime) {
-        lastTime = video.currentTime
-        lastMoveAt = Date.now()
-      } else if (lastTime >= 0 && Date.now() - lastMoveAt > TV_STALL_LIMIT_MS) fail()
-    }, 5000)
+    // Stall check: stallStep decides, this only carries the action out.
+    let stall: StallState = initialStall(Date.now())
+    const step = (event: StallInput['event']) => {
+      if (disposed) return
+      const result = stallStep(stall, {
+        now: Date.now(),
+        currentTime: video.currentTime,
+        paused: video.paused,
+        canJump: hls !== null,
+        event,
+      })
+      if (result.state.stalled !== stall.stalled) setStalled(result.state.stalled)
+      stall = result.state
+      if (result.action === 'fail') fail()
+      else if (result.action === 'jump' && hls) {
+        // Back to the live edge once; without a known edge, load again.
+        const edge = hls.liveSyncPosition
+        if (typeof edge === 'number' && Number.isFinite(edge)) video.currentTime = edge
+        else hls.startLoad()
+      }
+    }
+    const stallCheck = window.setInterval(() => step('tick'), TV_STALL_TICK_MS)
 
     const onPlaying = () => {
       window.clearTimeout(timer)
-      started = true
-      lastMoveAt = Date.now()
+      step('playing')
       claim.setPlaying(true)
       setStatus('playing')
     }
+    const onWaiting = () => step('waiting')
     const onPause = () => {
+      step('pause')
       claim.setPlaying(false)
       setStatus((s) => (s === 'playing' ? 'paused' : s))
     }
@@ -152,6 +166,7 @@ export function TvPlayer({
     }
     video.addEventListener('playing', onPlaying)
     video.addEventListener('pause', onPause)
+    video.addEventListener('waiting', onWaiting)
 
     // The radio and the TV never play together.
     getEngine().pause()
@@ -215,6 +230,7 @@ export function TvPlayer({
       claim.release()
       video.removeEventListener('playing', onPlaying)
       video.removeEventListener('pause', onPause)
+      video.removeEventListener('waiting', onWaiting)
       if (nativeErrors) video.removeEventListener('error', fail)
       hls?.destroy()
       hlsRef.current = null
@@ -292,7 +308,7 @@ export function TvPlayer({
             <span className="text-[15px]">בחר ערוץ כדי לצפות</span>
           </div>
         )}
-        {channel && status === 'loading' && (
+        {channel && (status === 'loading' || (status === 'playing' && stalled)) && (
           <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 text-ink">
             <SpinnerIcon size={32} className="text-accent" />
             <span className="text-[15px]">טוען…</span>
