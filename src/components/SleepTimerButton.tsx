@@ -5,9 +5,9 @@ import { MoonIcon } from './icons'
 
 /**
  * 52px button (`compact`: 44px icon with the minutes beside it). Opens a short list: 15/30/45/60 minutes or off.
- * `above` (and `compact`) open the list over the button instead of below it.
+ * `compact` opens the list over the button instead of below it.
  */
-export function SleepTimerButton({ compact = false, above = false }: { compact?: boolean; above?: boolean } = {}) {
+export function SleepTimerButton({ compact = false }: { compact?: boolean } = {}) {
   const snap = useSyncExternalStore(sleepTimer.subscribe, sleepTimer.getSnapshot)
   const [open, setOpen] = useState(false)
   const choose = (minutes: number | null) => {
@@ -17,7 +17,7 @@ export function SleepTimerButton({ compact = false, above = false }: { compact?:
   }
   const item = 'flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-start text-base'
   return (
-    <div className={above || compact ? 'relative' : 'flex flex-col gap-2'}>
+    <div className={compact ? 'relative' : 'flex flex-col gap-2'}>
       {compact ? (
         <button
           type="button"
@@ -53,7 +53,7 @@ export function SleepTimerButton({ compact = false, above = false }: { compact?:
         </button>
       )}
       {open && (
-        <ul role="group" aria-label="משך הטיימר" className={`rounded-2xl border border-line bg-surface p-1 ${above || compact ? (compact ? 'absolute bottom-full end-0 z-10 mb-2 w-44 shadow-lg' : 'absolute inset-x-0 bottom-full z-10 mb-2 shadow-lg') : ''}`}>
+        <ul role="group" aria-label="משך הטיימר" className={`rounded-2xl border border-line bg-surface p-1 ${compact ? 'absolute bottom-full end-0 z-10 mb-2 w-44 shadow-lg' : ''}`}>
           {SLEEP_OPTIONS_MINUTES.map((m) => (
             <li key={m}>
               <button type="button" onClick={() => choose(m)} className={item}>

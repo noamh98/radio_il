@@ -63,7 +63,7 @@ export default function Tv() {
         </div>
         {selected && (
           <div className="pt-3">
-            <SleepTimerButton above />
+            <SleepTimerButton />
           </div>
         )}
 
