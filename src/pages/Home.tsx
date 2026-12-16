@@ -1,11 +1,14 @@
 import { radioStations } from '../data'
 import { groupLabels } from '../data/stations.schema'
+import { Alert } from '../components/Alert'
 import { MiniPlayer } from '../components/MiniPlayer'
+import { useOnline } from '../components/useOnline'
 import { StationBadge } from '../components/StationBadge'
 import { getEngine, usePlayer } from '../player/usePlayer'
 
 export default function Home() {
   const { station: current } = usePlayer()
+  const online = useOnline()
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
       <header className="px-4 pt-5 pb-3">
@@ -13,6 +16,11 @@ export default function Home() {
       </header>
 
       <main className="flex-1 px-4">
+        {!online && (
+          <div className="mb-4">
+            <Alert>אין חיבור לאינטרנט. השידור יחזור כשהרשת תחזור.</Alert>
+          </div>
+        )}
         <h2 className="text-sm font-medium text-muted">כל התחנות</h2>
         <ul className="mt-1">
           {radioStations.map((s) => {
