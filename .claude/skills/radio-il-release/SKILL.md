@@ -15,6 +15,11 @@ description: Use to publish a change to the live site, bump the version, or when
    `curl -sS -o /dev/null -w '%{http_code}' https://noamh98.github.io/radio_il/`.
 6. Tell the owner in Hebrew what changed and what to check on the phone.
 
+## Docs-only commits do not publish
+The push trigger ignores `docs/**`, `**/*.md` and `.claude/**`. A commit that changes only those files
+starts no run. To publish anyway, run the workflow by hand (`workflow_dispatch`, Actions tab, or
+`gh workflow run deploy.yml --ref main`); a manual run always publishes.
+
 ## The phone shows an old version
 - From 1.1.0: a bar "גרסה חדשה מוכנה. לחץ לרענון" appears when the new service worker takes over
   (`skipWaiting` + `clientsClaim`; `useAppUpdate` also checks when the app becomes visible).
