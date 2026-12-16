@@ -77,6 +77,9 @@ Pages. The `github-pages` environment allows `main` only. The site is public; th
 - **Model rule (owner, 16.12.2026):** Fable 5.2 is for planning only. Builders and reviewers never use it
   unless the owner asks for it in that moment; such a request is one-time, not a standing rule.
   Parallel agents never share a file; `App.tsx`, `Home.tsx`, `index.css` and the schema are touched by most work.
+- **Plan gate (owner, 16.12.2026):** every plan goes through an improvement agent (read-only, sonnet),
+  then a QA agent (read-only, sonnet) that checks the improved plan against the code, before the owner
+  sees it. Fix the plan after each pass. Nothing is built before the owner approves the checked plan.
 - **Skills** (`.claude/skills/`): `radio-il-streams`, `radio-il-player`, `radio-il-design`, `radio-il-release`.
 - **Commands**: `/publish`, `/phone-report`.
 

@@ -110,3 +110,4 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
   5 agents, 4 skills, `/publish` and `/phone-report`. Hebrew check now judges the last message only.
 - Released 1.2.0: separate audio rendition for TV audio, data-cost line, cellular warning.
 - Planned: `docs/plans/radio-il-v1.3.md` (13 phases + later items), from an external QA report.
+- Rule (owner): every plan passes an improvement agent, then a QA agent, before the owner reviews it (AGENTS.md → Plan gate).
