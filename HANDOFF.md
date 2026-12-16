@@ -92,3 +92,5 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
   quality menu, 3 check sets, version line, update banner, Hebrew-only hooks.
 - Changed: TV is hls.js-first (owner report: Kan 11 stutter); Kan radio HLS fallbacks removed (failed on phone).
 - Watch out: TV-as-audio data cost (~300–570 MB/h); background-playback checklist still owed.
+- Added: AI tooling — AGENTS.md (single source), HANDOFF/ARCHITECTURE/MAP, 5 hooks with self-tests,
+  5 agents, 4 skills, `/publish` and `/phone-report`. Hebrew check now judges the last message only.

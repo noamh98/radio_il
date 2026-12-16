@@ -62,6 +62,18 @@ Pages. The `github-pages` environment allows `main` only. The site is public; th
   itself — the radio may be playing). Version line from `src/version.ts` (package version, commit,
   build date, set in `vite.config.ts`).
 
+## Agent tooling (`.claude/`)
+
+- **Hooks** (`.claude/settings.json`, self-test: `bash .claude/hooks/selftest.sh`): `session-start.sh`
+  (read HANDOFF, branch behind `main`), `hebrew-reminder.sh` + `hebrew-check.py` (owner messages in Hebrew;
+  judges the last message only), `pre-tool-bash-guard.sh` (blocks force-push, deleting `main`, tag pushes,
+  repo-settings API calls), `post-edit-design-gate.sh` (hex, red, physical left/right in the edited screen file).
+- **Agents** (`.claude/agents/`): `verify-runner` (haiku), `stream-curator`, `player-engineer`,
+  `screen-builder` (fable — the owner asked for Fable on solutions), `ux-reviewer` (sonnet, read-only).
+  Parallel agents never share a file; `App.tsx`, `Home.tsx`, `index.css` and the schema are touched by most work.
+- **Skills** (`.claude/skills/`): `radio-il-streams`, `radio-il-player`, `radio-il-design`, `radio-il-release`.
+- **Commands**: `/publish`, `/phone-report`.
+
 ## Rules
 
 - No server and no proxy. The phone connects directly to the stream host.

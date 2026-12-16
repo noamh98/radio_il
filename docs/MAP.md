@@ -31,5 +31,6 @@ Task → the files to read and change. Paths only; read the symbol, not the whol
 | PWA gate (no stream through the SW, offline shell) | `scripts/check-pwa.cjs` |
 | Validation ladder | `scripts/verify.sh` |
 | Deploy | `.github/workflows/deploy.yml` (push to `main`) |
-| Hebrew-only reply hooks | `.claude/settings.json`, `.claude/hooks/` |
+| Hooks (Hebrew replies, bash guard, design gate, session start) | `.claude/settings.json`, `.claude/hooks/` (`selftest.sh`) |
+| Agents, skills, commands for AI sessions | `.claude/agents/`, `.claude/skills/`, `.claude/commands/` |
 | Product decisions, legal limits, phone results | `docs/plans/radio-il-v1.md` |
