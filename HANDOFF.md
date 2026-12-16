@@ -10,13 +10,14 @@
 
 ## Next step (read this first)
 
-Version 1.3.0 is built (phases 1–12 and 13: docs + version) on branch `claude/plan-v1.3`; it is not on `main` yet.
-Owner phone checks come first (list: `docs/plans/radio-il-v1.3.md` section 11):
+Version 1.3.0 is built (phases 1–13). The owner's phone uses the live site, so publish first
+(`radio-il-release`: push the branch, then the same commit to `main`), then ask for the phone checks
+(list: `docs/plans/radio-il-v1.3.md` section 11):
 1. Run the "טלוויזיה כשמע" check on `#/check` and send the report (still owed since 1.2.0; shows `audio=rendition|muxed`).
 2. Watch Kan 11 for ten minutes on cellular: count the "loading" spinners and note whether the channel fails.
 3. Walk the section-11 list (retry button, row scroll, offline notice, font offline, sleep timer in the mini player and in TV, TV-as-audio group, shortcuts, recent row, PiP).
 4. Open question O-5: does the owner have a Cast device? Phase 18 (Cast) waits for the answer.
-Then publish: merge to `main` (deploy runs on push). Write to the owner in Hebrew.
+If a check fails, fix it in one commit (Kan 11 jump: revert the phase-2 commit). Write to the owner in Hebrew.
 
 ## Current state
 
