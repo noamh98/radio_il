@@ -63,3 +63,31 @@ export function SpinnerIcon({ size = 22, className }: IconProps) {
     </svg>
   )
 }
+
+export function StarIcon({ size = 24, className, filled = false }: IconProps & { filled?: boolean }) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'}
+      stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M12 3.5l2.6 5.3 5.9.9-4.25 4.1 1 5.8L12 16.9 6.75 19.6l1-5.8L3.5 9.7l5.9-.9z" />
+    </svg>
+  )
+}
+
+export function SearchIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l4.500 4.500" />
+    </svg>
+  )
+}
+
+export function MoonIcon({ size = 20, className }: IconProps) {
+  return (
+    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M20 14.500A8 8 0 019.500 4 8 8 0 1020 14.500z" />
+    </svg>
+  )
+}

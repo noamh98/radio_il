@@ -1,15 +1,24 @@
+import { useEffect } from 'react'
 import { radioStations } from '../data'
 import { groupLabels } from '../data/stations.schema'
 import { Alert } from '../components/Alert'
 import { ChevronDownIcon, NextIcon, PrevIcon } from '../components/icons'
 import { PlayButton } from '../components/PlayButton'
+import { SleepTimerButton } from '../components/SleepTimerButton'
+import { StarButton } from '../components/StarButton'
 import { StationBadge } from '../components/StationBadge'
 import { StatusChip } from '../components/StatusChip'
 import { neighbor } from '../player/neighbors'
 import { getEngine, usePlayer } from '../player/usePlayer'
+import { orderStations, prefsStore, usePrefs } from '../state/prefs'
 
 export default function NowPlaying() {
   const { state, station } = usePlayer()
+  const { favorites } = usePrefs()
+  const stationId = station?.id
+  useEffect(() => {
+    if (stationId) prefsStore.setLastStation(stationId)
+  }, [stationId])
 
   if (!station) {
     return (
@@ -23,7 +32,7 @@ export default function NowPlaying() {
   }
 
   const engine = getEngine()
-  const go = (step: 1 | -1) => engine.play(neighbor(radioStations, station, step))
+  const go = (step: 1 | -1) => engine.play(neighbor(orderStations(radioStations, favorites), station, step))
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
@@ -32,7 +41,7 @@ export default function NowPlaying() {
           <ChevronDownIcon />
         </a>
         <span className="text-sm text-muted">מתנגן עכשיו</span>
-        <span className="size-11" aria-hidden="true" />
+        <StarButton favorite={favorites.includes(station.id)} stationName={station.name} onToggle={() => prefsStore.toggleFavorite(station.id)} />
       </header>
 
       <main className="flex flex-1 flex-col items-center justify-center gap-5 px-6">
@@ -58,6 +67,8 @@ export default function NowPlaying() {
             <NextIcon />
           </button>
         </div>
+
+        <SleepTimerButton />
 
         {state === 'reconnecting' && <Alert>החיבור נקטע. מנסה להתחבר שוב.</Alert>}
         {state === 'failed' && (
