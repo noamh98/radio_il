@@ -8,6 +8,15 @@
 
 ---
 
+## Next step (read this first)
+
+Execute `docs/plans/radio-il-v1.3.md` (written 16.12.2026 by a Fable 5.2 planner, not yet approved).
+1. Show the owner, in Hebrew, the phase list and the open decisions O-1..O-5 with the recommendations.
+2. Wait for the owner's approval and decisions. Do not build before that.
+3. Build in the plan's waves with the `.claude/agents` (Sonnet builders, Haiku verify-runner; Fable is for
+   planning only). One phase = one commit. Release 1.3.0 in phase 13.
+4. Still owed by the owner: the "טלוויזיה כשמע" phone report for 1.2.0 (shows `audio=rendition|muxed`).
+
 ## Current state
 
 - All planned phases 0–6 are built and live. Owner's phone checks (Android 10, Chrome 159, v1.1.0):
@@ -99,3 +108,5 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
   data-cost line and cellular notice in the full player; `audio=` field in the TV-as-audio report.
 - Added: AI tooling — AGENTS.md (single source), HANDOFF/ARCHITECTURE/MAP, 5 hooks with self-tests,
   5 agents, 4 skills, `/publish` and `/phone-report`. Hebrew check now judges the last message only.
+- Released 1.2.0: separate audio rendition for TV audio, data-cost line, cellular warning.
+- Planned: `docs/plans/radio-il-v1.3.md` (13 phases + later items), from an external QA report.
