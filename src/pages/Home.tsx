@@ -6,6 +6,7 @@ import { SearchIcon } from '../components/icons'
 import { MiniPlayer } from '../components/MiniPlayer'
 import { PlayButton } from '../components/PlayButton'
 import { StarButton } from '../components/StarButton'
+import { Tabs } from '../components/Tabs'
 import { StationBadge } from '../components/StationBadge'
 import { useOnline } from '../components/useOnline'
 import { getEngine, usePlayer } from '../player/usePlayer'
@@ -49,6 +50,7 @@ export default function Home() {
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
       <header className="px-4 pt-5 pb-3">
         <h1 className="text-[26px] font-bold">רדיו ישראלי</h1>
+        <Tabs active="radio" />
       </header>
 
       <main className="flex-1 px-4">

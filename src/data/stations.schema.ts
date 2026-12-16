@@ -6,7 +6,8 @@ export const streamSchema = z.object({
   format: z.enum(['mp3', 'aac', 'hls']),
 })
 
-export const stationSchema = z.object({
+export const stationSchema = z
+  .object({
   id: z.string().regex(/^[a-z0-9-]+$/),
   name: z.string().min(1),
   /** Text inside the colored badge. Short: it must fit a 40px square. */
@@ -14,8 +15,13 @@ export const stationSchema = z.object({
   /** Badge background. A light color: the badge text is dark. */
   color: z.string().regex(/^#[0-9A-Fa-f]{6}$/),
   group: z.enum(['public', 'army', 'regional', 'religious', 'music', 'arabic', 'tv']),
-  streams: z.array(streamSchema).min(1),
+  streams: z.array(streamSchema).default([]),
+  /** The broadcaster's own page. The only way to watch a channel that has no open stream. */
+  officialUrl: z.string().url().startsWith('https://').optional(),
 })
+  .refine((s) => s.streams.length > 0 || s.officialUrl !== undefined, {
+    message: 'a station needs a stream or an officialUrl',
+  })
 
 export const stationListSchema = z.array(stationSchema).superRefine((list, ctx) => {
   const seen = new Set<string>()

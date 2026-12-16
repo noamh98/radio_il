@@ -22,4 +22,19 @@ describe('station lists', () => {
     const ids = [...radioJson, ...tvJson].map((s) => s.id)
     expect(new Set(ids).size).toBe(ids.length)
   })
+  it('rejects a station with no stream and no officialUrl', () => {
+    const bad = [{ id: 'x', name: 'x', short: 'x', color: '#FFFFFF', group: 'tv', streams: [] }]
+    expect(stationListSchema.safeParse(bad).success).toBe(false)
+  })
+  it('accepts a station with only an officialUrl', () => {
+    const ok = [{ id: 'x', name: 'x', short: 'x', color: '#FFFFFF', group: 'tv', streams: [], officialUrl: 'https://a.example/' }]
+    expect(stationListSchema.safeParse(ok).success).toBe(true)
+  })
+  it('rejects an http officialUrl', () => {
+    const bad = [{ id: 'x', name: 'x', short: 'x', color: '#FFFFFF', group: 'tv', streams: [], officialUrl: 'http://a.example/' }]
+    expect(stationListSchema.safeParse(bad).success).toBe(false)
+  })
+  it('tv channels are ordered 11, 12, 13, 14, 15, 33, 23', () => {
+    expect(tvJson.map((s) => s.short)).toEqual(['11', '12', '13', '14', '15', '33', '23'])
+  })
 })
