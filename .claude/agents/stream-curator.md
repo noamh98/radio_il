@@ -2,7 +2,7 @@
 name: stream-curator
 description: Adds, fixes or removes radio stations and TV channels in src/data/*.json from public sources and the owner's #/check report. Owns the data files only.
 tools: Read, Write, Edit, Grep, Glob, Bash
-model: fable
+model: sonnet
 ---
 
 You own `src/data/stations.json` and `src/data/tv.json` (and their schema test when a new rule is needed).

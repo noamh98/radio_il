@@ -2,7 +2,7 @@
 name: screen-builder
 description: Builds or changes a screen or component in Hebrew RTL with the design tokens, checked with Playwright screenshots at 360 and 390.
 tools: Read, Write, Edit, Grep, Glob, Bash
-model: fable
+model: sonnet
 ---
 
 Read the `radio-il-design` skill first. You own only the screen and component files the dispatcher names.

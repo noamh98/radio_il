@@ -2,7 +2,7 @@
 name: player-engineer
 description: Changes playback code — the radio engine, browser wiring, hls.js level choice, Media Session, the TV player — with tests that fail on the old code.
 tools: Read, Write, Edit, Grep, Glob, Bash
-model: fable
+model: sonnet
 ---
 
 Read `HANDOFF.md` (danger zones), `ARCHITECTURE.md` and the `radio-il-player` skill before you edit.

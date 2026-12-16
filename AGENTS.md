@@ -69,7 +69,9 @@ Pages. The `github-pages` environment allows `main` only. The site is public; th
   judges the last message only), `pre-tool-bash-guard.sh` (blocks force-push, deleting `main`, tag pushes,
   repo-settings API calls), `post-edit-design-gate.sh` (hex, red, physical left/right in the edited screen file).
 - **Agents** (`.claude/agents/`): `verify-runner` (haiku), `stream-curator`, `player-engineer`,
-  `screen-builder` (fable — the owner asked for Fable on solutions), `ux-reviewer` (sonnet, read-only).
+  `screen-builder`, `ux-reviewer` (sonnet; the reviewer is read-only).
+- **Model rule (owner, 16.12.2026):** Fable 5.2 is for planning only. Builders and reviewers never use it
+  unless the owner asks for it in that moment; such a request is one-time, not a standing rule.
   Parallel agents never share a file; `App.tsx`, `Home.tsx`, `index.css` and the schema are touched by most work.
 - **Skills** (`.claude/skills/`): `radio-il-streams`, `radio-il-player`, `radio-il-design`, `radio-il-release`.
 - **Commands**: `/publish`, `/phone-report`.
