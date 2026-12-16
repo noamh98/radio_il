@@ -10,8 +10,7 @@
 
 ## Next step (read this first)
 
-Version 1.3.0 is built (phases 1–13). The owner's phone uses the live site, so publish first
-(`radio-il-release`: push the branch, then the same commit to `main`), then ask for the phone checks
+Version 1.3.0 is live (36516b1). Waiting for the owner's phone checks
 (list: `docs/plans/radio-il-v1.3.md` section 11):
 1. Run the "טלוויזיה כשמע" check on `#/check` and send the report (still owed since 1.2.0; shows `audio=rendition|muxed`).
 2. Watch Kan 11 for ten minutes on cellular: count the "loading" spinners and note whether the channel fails.
@@ -127,3 +126,6 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
   `OfflineNotice.tsx`, `playButtonLabel.ts`, `Prefs.recent`, manifest shortcuts, self-hosted Heebo
   (`@fontsource-variable/heebo`), cancellable probe, deploy `paths-ignore`.
 - Released 1.3.0 in docs and `package.json` (phase 13). Branch `claude/plan-v1.3`; owner phone checks pending.
+- Final review (opus) fixes: the live-edge jump no longer counts as movement (dead stream fails at 15 s), PiP hidden
+  after failure, no stale failed label. Published 1.3.0: commit 36516b1 on `main`, deploy run success.
+- Rule (owner): plan improver, plan QA and the final pre-release review run on opus (AGENTS.md → Plan gate).
