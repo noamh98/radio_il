@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Station } from '../data/stations.schema'
-import { DEFAULT_FAVORITES, PREFS_KEY, createPrefsStore, loadPrefs, orderStations, parsePrefs, toggleFavorite } from './prefs'
+import { DEFAULT_FAVORITES, PREFS_KEY, createPrefsStore, loadPrefs, lastStationFor, orderStations, parsePrefs, toggleFavorite } from './prefs'
 
 const known = new Set([...DEFAULT_FAVORITES, 'kan-gimel', 'glz'])
 const memory = (initial?: string) => {
@@ -49,5 +49,14 @@ describe('prefs', () => {
   it('orders favorites first', () => {
     const s = (id: string) => ({ id }) as Station
     expect(orderStations([s('a'), s('b'), s('c'), s('d')], ['c', 'x', 'a']).map((x) => x.id)).toEqual(['c', 'a', 'b', 'd'])
+  })
+  it('lastStationFor returns the saved station when the engine has none', () => {
+    const list = [{ id: 'glz' }, { id: 'kan-gimel' }] as Station[]
+    expect(lastStationFor({ favorites: [], lastStationId: 'kan-gimel' }, list)).toBe(list[1])
+  })
+  it('lastStationFor is null for unknown or missing ids', () => {
+    const list = [{ id: 'glz' }] as Station[]
+    expect(lastStationFor({ favorites: [], lastStationId: 'nope' }, list)).toBeNull()
+    expect(lastStationFor({ favorites: [], lastStationId: null }, list)).toBeNull()
   })
 })

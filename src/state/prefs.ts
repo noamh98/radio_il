@@ -58,6 +58,12 @@ export function toggleFavorite(prefs: Prefs, id: string): Prefs {
   return { ...prefs, favorites }
 }
 
+/** The saved last station, or null when nothing is saved or the id is no longer in the list. */
+export function lastStationFor(prefs: Prefs, list: Station[]): Station | null {
+  if (prefs.lastStationId === null) return null
+  return list.find((s) => s.id === prefs.lastStationId) ?? null
+}
+
 /** Favorites first, in favorites order, then every other station in list order. */
 export function orderStations(list: Station[], favorites: string[]): Station[] {
   const byId = new Map(list.map((s) => [s.id, s]))

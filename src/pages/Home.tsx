@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { radioStations } from '../data'
 import { groupLabels, radioGroupOrder, type Station } from '../data/stations.schema'
-import { Alert } from '../components/Alert'
 import { SearchIcon } from '../components/icons'
 import { MiniPlayer } from '../components/MiniPlayer'
 import { VersionTag } from '../components/VersionTag'
@@ -9,7 +8,6 @@ import { PlayButton } from '../components/PlayButton'
 import { StarButton } from '../components/StarButton'
 import { Tabs } from '../components/Tabs'
 import { StationBadge } from '../components/StationBadge'
-import { useOnline } from '../components/useOnline'
 import { getEngine, usePlayer } from '../player/usePlayer'
 import { prefsStore, usePrefs } from '../state/prefs'
 import { filterStations } from '../state/search'
@@ -36,7 +34,6 @@ function RestoredMiniPlayer({ station }: { station: Station }) {
 export default function Home() {
   const { station: current } = usePlayer()
   const { favorites, lastStationId } = usePrefs()
-  const online = useOnline()
   const [query, setQuery] = useState('')
 
   useEffect(() => {
@@ -56,12 +53,6 @@ export default function Home() {
       </header>
 
       <main className="flex-1 px-4">
-        {!online && (
-          <div className="mb-4">
-            <Alert>אין חיבור לאינטרנט. השידור יחזור כשהרשת תחזור.</Alert>
-          </div>
-        )}
-
         <div className="relative">
           <SearchIcon className="pointer-events-none absolute inset-y-0 start-3.5 my-auto text-muted" />
           <input

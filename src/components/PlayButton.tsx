@@ -1,5 +1,6 @@
 import type { PlayerState } from '../player/engine'
 import { isActive } from '../player/usePlayer'
+import { playButtonLabel } from './playButtonLabel'
 import { PauseIcon, PlayIcon, SpinnerIcon } from './icons'
 
 const sizes = { md: 'size-13', lg: 'size-21' } as const
@@ -21,7 +22,7 @@ export function PlayButton({
     <button
       type="button"
       onClick={onClick}
-      aria-label={active ? `עצור את ${stationName}` : `נגן את ${stationName}`}
+      aria-label={playButtonLabel(active, stationName)}
       className={`flex shrink-0 items-center justify-center rounded-full bg-accent text-on-accent ${sizes[size]}`}
     >
       {state === 'loading' || state === 'reconnecting' ? (

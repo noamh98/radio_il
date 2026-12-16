@@ -12,17 +12,22 @@ import { mbPerHourRounded, shouldWarnCellular, showsDataCost } from '../player/d
 import { neighbor } from '../player/neighbors'
 import { useMeteredConnection } from '../player/useMeteredConnection'
 import { getEngine, useAudioInfo, usePlayer } from '../player/usePlayer'
-import { orderStations, prefsStore, usePrefs } from '../state/prefs'
+import { lastStationFor, orderStations, prefsStore, usePrefs } from '../state/prefs'
 
 export default function NowPlaying() {
-  const { state, station } = usePlayer()
-  const { favorites } = usePrefs()
+  const { state: engineState, station: engineStation } = usePlayer()
+  const prefs = usePrefs()
+  const { favorites } = prefs
   const audioInfo = useAudioInfo()
   const metered = useMeteredConnection()
-  const stationId = station?.id
+  const stationId = engineStation?.id
   useEffect(() => {
     if (stationId) prefsStore.setLastStation(stationId)
   }, [stationId])
+
+  // A fresh start has no engine station: show the saved one, paused. The button starts it.
+  const station = engineStation ?? lastStationFor(prefs, radioStations)
+  const state = engineStation ? engineState : 'paused'
 
   if (!station) {
     return (
@@ -45,7 +50,7 @@ export default function NowPlaying() {
         <a href="#/" aria-label="חזרה לרשימת התחנות" className="flex size-11 items-center justify-center rounded-xl bg-surface">
           <ChevronDownIcon />
         </a>
-        <span className="text-sm text-muted">מתנגן עכשיו</span>
+        <span className="text-sm text-muted">{engineStation ? 'מתנגן עכשיו' : 'התחנה האחרונה'}</span>
         <StarButton favorite={favorites.includes(station.id)} stationName={station.name} onToggle={() => prefsStore.toggleFavorite(station.id)} />
       </header>
 
@@ -67,12 +72,12 @@ export default function NowPlaying() {
       </main>
 
       <footer className="flex flex-col gap-5 px-6 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        <div className="flex items-center justify-center gap-7">
+        <div dir="ltr" className="flex items-center justify-center gap-7">
           <button type="button" onClick={() => go(-1)} aria-label="התחנה הקודמת"
             className="flex size-14 items-center justify-center rounded-full border border-line bg-surface">
             <PrevIcon />
           </button>
-          <PlayButton state={state} stationName={station.name} onClick={() => engine.toggle()} size="lg" />
+          <PlayButton state={state} stationName={station.name} onClick={() => (engineStation ? engine.toggle() : engine.play(station))} size="lg" />
           <button type="button" onClick={() => go(1)} aria-label="התחנה הבאה"
             className="flex size-14 items-center justify-center rounded-full border border-line bg-surface">
             <NextIcon />

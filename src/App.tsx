@@ -3,6 +3,7 @@ import Home from './pages/Home'
 import Diagnostics from './pages/Diagnostics'
 import NowPlaying from './pages/NowPlaying'
 import Tv from './pages/Tv'
+import { OfflineNotice } from './components/OfflineNotice'
 import { UpdateBanner } from './components/UpdateBanner'
 
 function subscribe(onChange: () => void) {
@@ -18,6 +19,7 @@ export default function App() {
   return (
     <>
       <UpdateBanner />
+      <OfflineNotice />
       {page}
     </>
   )

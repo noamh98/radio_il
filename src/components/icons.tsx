@@ -17,12 +17,12 @@ export function PauseIcon({ size = 22, className }: IconProps) {
   )
 }
 
-/** In RTL the "next" station is to the left: the icon points left. */
+/** The controls row is LTR (like the Android notification): "next" is on the right and points right. */
 export function NextIcon({ size = 24, className }: IconProps) {
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
-      <path d="M18 5L8 12l10 7z" />
-      <rect x="4.5" y="5" width="2.5" height="14" rx="1" />
+      <path d="M6 5l10 7-10 7z" />
+      <rect x="17" y="5" width="2.5" height="14" rx="1" />
     </svg>
   )
 }
@@ -30,8 +30,8 @@ export function NextIcon({ size = 24, className }: IconProps) {
 export function PrevIcon({ size = 24, className }: IconProps) {
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className}>
-      <path d="M6 5l10 7-10 7z" />
-      <rect x="17" y="5" width="2.5" height="14" rx="1" />
+      <path d="M18 5L8 12l10 7z" />
+      <rect x="4.5" y="5" width="2.5" height="14" rx="1" />
     </svg>
   )
 }
