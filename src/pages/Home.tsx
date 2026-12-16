@@ -9,7 +9,7 @@ import { StarButton } from '../components/StarButton'
 import { Tabs } from '../components/Tabs'
 import { StationBadge } from '../components/StationBadge'
 import { getEngine, usePlayer } from '../player/usePlayer'
-import { prefsStore, usePrefs } from '../state/prefs'
+import { prefsStore, recentToShow, usePrefs } from '../state/prefs'
 import { filterStations } from '../state/search'
 import { isSectionOpen, toggleSection, toSections } from '../state/sections'
 
@@ -33,7 +33,8 @@ function RestoredMiniPlayer({ station }: { station: Station }) {
 
 export default function Home() {
   const { station: current } = usePlayer()
-  const { favorites, lastStationId } = usePrefs()
+  const prefs = usePrefs()
+  const { favorites, lastStationId } = prefs
   const [query, setQuery] = useState('')
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
 
@@ -44,6 +45,7 @@ export default function Home() {
   const searching = query.trim() !== ''
   const sections = toSections(filterStations(radioStations, query), radioGroupOrder, (s) => s.group)
   const favoriteStations = favorites.flatMap((id) => radioStations.find((s) => s.id === id) ?? [])
+  const recentStations = recentToShow(prefs).flatMap((id) => radioStations.find((s) => s.id === id) ?? [])
   const lastStation = lastStationId ? radioStations.find((s) => s.id === lastStationId) : undefined
 
   return (
@@ -67,6 +69,30 @@ export default function Home() {
             className="h-12 w-full rounded-[14px] border border-line bg-surface ps-11 pe-3.5 text-base text-ink placeholder:text-muted"
           />
         </div>
+
+        {!searching && recentStations.length > 0 && (
+          <section className="mt-5" aria-labelledby="recent-title">
+            <h2 id="recent-title" className="text-sm font-medium text-muted">האזנת לאחרונה</h2>
+            <ul className="mt-2 grid grid-cols-2 gap-2.5">
+              {recentStations.map((s) => {
+                const selected = current?.id === s.id
+                return (
+                  <li key={s.id}>
+                    <button
+                      type="button"
+                      onClick={() => getEngine().play(s)}
+                      aria-current={selected ? 'true' : undefined}
+                      className={`flex min-h-16 w-full items-center gap-2.5 rounded-2xl border bg-surface px-3 py-2 text-start ${selected ? 'border-accent' : 'border-line'}`}
+                    >
+                      <StationBadge station={s} />
+                      <span className="min-w-0 flex-1 text-[15px] leading-tight font-medium">{s.name}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )}
 
         {!searching && favoriteStations.length > 0 && (
           <section className="mt-5" aria-labelledby="favorites-title">

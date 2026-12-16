@@ -9,12 +9,17 @@ export type Prefs = {
   /** Station ids in the order the owner added them. */
   favorites: string[]
   lastStationId: string | null
+  /** Recently played station ids, newest first, at most RECENT_MAX. */
+  recent: string[]
 }
+
+export const RECENT_MAX = 5
+export const RECENT_SHOWN = 4
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
 
 export function defaultPrefs(known: ReadonlySet<string>): Prefs {
-  return { favorites: DEFAULT_FAVORITES.filter((id) => known.has(id)), lastStationId: null }
+  return { favorites: DEFAULT_FAVORITES.filter((id) => known.has(id)), lastStationId: null, recent: [] }
 }
 
 /** Never throws: anything unexpected falls back to the defaults. */
@@ -41,7 +46,13 @@ export function parsePrefs(raw: string | null, known: ReadonlySet<string>): Pref
     }
   }
   const last = record.lastStationId
-  return { favorites, lastStationId: typeof last === 'string' && known.has(last) ? last : null }
+  const recent: string[] = []
+  if (Array.isArray(record.recent)) {
+    for (const id of record.recent) {
+      if (typeof id === 'string' && known.has(id) && !recent.includes(id) && recent.length < RECENT_MAX) recent.push(id)
+    }
+  }
+  return { favorites, lastStationId: typeof last === 'string' && known.has(last) ? last : null, recent }
 }
 
 export function loadPrefs(storage: StorageLike | null, known: ReadonlySet<string>): Prefs {
@@ -56,6 +67,16 @@ export function loadPrefs(storage: StorageLike | null, known: ReadonlySet<string
 export function toggleFavorite(prefs: Prefs, id: string): Prefs {
   const favorites = prefs.favorites.includes(id) ? prefs.favorites.filter((f) => f !== id) : [...prefs.favorites, id]
   return { ...prefs, favorites }
+}
+
+/** Puts the id first, removes an older copy, keeps at most RECENT_MAX. */
+export function addRecent(prefs: Prefs, id: string): Prefs {
+  return { ...prefs, lastStationId: id, recent: [id, ...prefs.recent.filter((r) => r !== id)].slice(0, RECENT_MAX) }
+}
+
+/** Recent stations that are not favorites, at most RECENT_SHOWN. */
+export function recentToShow(prefs: Prefs): string[] {
+  return prefs.recent.filter((id) => !prefs.favorites.includes(id)).slice(0, RECENT_SHOWN)
 }
 
 /** The saved last station, or null when nothing is saved or the id is no longer in the list. */
@@ -76,7 +97,12 @@ export function createPrefsStore(storage: StorageLike | null, known: ReadonlySet
   let prefs = loadPrefs(storage, known)
   const listeners = new Set<() => void>()
   const set = (next: Prefs) => {
-    if (next.favorites.join() === prefs.favorites.join() && next.lastStationId === prefs.lastStationId) return
+    if (
+      next.favorites.join() === prefs.favorites.join() &&
+      next.lastStationId === prefs.lastStationId &&
+      next.recent.join() === prefs.recent.join()
+    )
+      return
     prefs = next
     try {
       storage?.setItem(PREFS_KEY, JSON.stringify(prefs))
@@ -97,7 +123,7 @@ export function createPrefsStore(storage: StorageLike | null, known: ReadonlySet
       if (known.has(id)) set(toggleFavorite(prefs, id))
     },
     setLastStation: (id: string) => {
-      if (known.has(id)) set({ ...prefs, lastStationId: id })
+      if (known.has(id)) set(addRecent(prefs, id))
     },
   }
 }
