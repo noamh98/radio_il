@@ -1,0 +1,80 @@
+# AGENTS.md
+
+Instructions for AI coding agents (Claude Code, Cursor, GitHub Copilot, Gemini, Codex) working in this
+repository. This is the single source of truth: `CLAUDE.md`, `GEMINI.md` and
+`.github/copilot-instructions.md` point here. Start with `HANDOFF.md` for the current state, then
+`ARCHITECTURE.md` and `docs/MAP.md`.
+
+radio_il — a personal Hebrew-RTL PWA for Android Chrome: Israeli live radio, free TV channels, and the
+sound of those TV channels as radio. Vite + React 19 + TypeScript + Tailwind v4 + hls.js. **No server.**
+Live at https://noamh98.github.io/radio_il/. Plan, owner decisions and phone test results:
+`docs/plans/radio-il-v1.md`. Owner-facing setup steps: `README.md`.
+
+## Commands
+
+```bash
+npm install
+npm run dev                          # http://localhost:5173
+npm run verify                       # lint + typecheck + vitest + build — must pass before every commit
+npx vitest run src/player/engine.test.ts   # one test file
+npx vitest run -t "watchdog"               # tests by name
+npm run check:pwa                    # after a build: service worker never handles a stream, offline shell works (Playwright)
+```
+
+`npm run dev` has no Content-Security-Policy on purpose: the CSP meta tag is injected only by the build
+(`contentSecurityPolicy()` in `vite.config.ts`), because the dev server needs inline scripts and `ws://`.
+
+## Deploy
+
+Push to `main` → `.github/workflows/deploy.yml` runs `npm run verify` and publishes `dist/` to GitHub
+Pages. The `github-pages` environment allows `main` only. The site is public; the repo is public.
+
+## Architecture
+
+- **Data** (`src/data/`): `stations.json` (radio) and `tv.json` (TV, with `category` and optional
+  `officialUrl`) are validated by zod in `stations.schema.ts` at import time — a bad entry breaks the
+  build, not the phone. `index.ts` derives one radio entry per TV channel with a stream (`toTvAudio`:
+  id `<tv-id>-audio`, group `tvAudio`, every stream `audioOnly: true`). Never hand-write `-audio` entries.
+  `radioStations` = hand-written radio + derived TV audio; `broadcastRadioStations` = hand-written only.
+- **Radio engine** (`src/player/engine.ts`): one `<audio>` element for the app's whole life, a state
+  machine `idle → loading → playing ⇄ paused`, plus `reconnecting` and `failed`. Per station it falls
+  back through `streams[]`, then retries 3 times with jittered 1/3/8 s delays, with a watchdog for
+  stalls and load timeouts. A `generation` counter drops events from an old connection — any new async
+  step must check it. Pause closes the connection after 60 s; resume always reconnects (live edge).
+  All browser objects are injected (`EngineDeps`), so tests use fakes; `browser.ts` builds the real one.
+- **HLS choice**: radio HLS is native-first. `audioOnly` HLS always uses hls.js and is capped to the
+  cheapest level (`lowestLevel.ts`, shared with the diagnostics probe). TV (`TvPlayer.tsx`) is
+  hls.js-first with a larger live buffer, one media/network recovery attempt, and a quality menu
+  (`tvQuality.ts`; the choice is saved as a height, not an index).
+- **Media Session** (`mediaSession.ts`): lock-screen controls drive the radio engine. While a TV channel
+  is open, `TvPlayer` claims the session (`claimMediaSession`) and releases it on close. Radio and TV
+  never play together: TV pauses the engine; the engine starting pauses the TV video.
+- **State**: `src/state/prefs.ts` (favorites order + last station, one versioned localStorage key,
+  corrupt data falls back to defaults), `search.ts` (ignores Hebrew geresh/gershayim/quote differences),
+  `sections.ts` (grouping for long lists). `player/sleepTimer.ts` pauses the engine at the end.
+- **Routing**: hash routes in `App.tsx` — `#/` radio, `#/now` full player, `#/tv`, `#/check`.
+  No router library; the Android back button works through the hash.
+- **Diagnostics** (`#/check`, `src/diagnostics/`): three sets — radio, TV, TV as audio — probed from
+  the owner's phone; the copied report starts with `version:` and `set:` lines. This is the only way to
+  test real playback: the dev container blocks broadcaster hosts.
+- **PWA**: `vite-plugin-pwa` precaches the app shell only (`runtimeCaching: []`), with `skipWaiting` +
+  `clientsClaim`; `UpdateBanner` offers a refresh when a new version takes over (it never reloads by
+  itself — the radio may be playing). Version line from `src/version.ts` (package version, commit,
+  build date, set in `vite.config.ts`).
+
+## Rules
+
+- No server and no proxy. The phone connects directly to the stream host.
+- Only `https` stream URLs; the schema test blocks `http`.
+- Never bypass DRM, a token or a geo-block. Paid channels (Sport 5, One, …) are not added — owner was told.
+  FreeTV streams for free channels are used by owner decision (16.12.2026, personal use).
+- Hebrew RTL UI, English code and commits. Logical properties only (`ms-`, `me-`, `text-end`,
+  `start`/`end`); numbers, versions and URLs get `dir="ltr"`. "Back" points right.
+- Colours only through the tokens in `src/index.css` (`bg-surface`, `text-muted`, `bg-accent`, …), never hex
+  in components. No red: trouble is amber (`warn-*`), live is emerald (`live-*`). Errors are an inline
+  `Alert`, never a toast.
+- Touch targets ≥44px, primary buttons 52px.
+- A regression test must fail on the old code (stash the fix and re-run).
+- `.claude/hooks/` keeps replies to the owner in Hebrew (`UserPromptSubmit` reminder, `Stop` check).
+  Every message to the owner — interim notes too — is Hebrew, short sentences, one step per instruction
+  (ASD-STE100).
