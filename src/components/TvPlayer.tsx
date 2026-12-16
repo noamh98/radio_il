@@ -1,9 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
+import type Hls from 'hls.js'
 import type { Station } from '../data/stations.schema'
 import { claimMediaSession } from '../player/mediaSession'
 import { getEngine, isActive } from '../player/usePlayer'
 import { Alert } from './Alert'
 import { FullscreenIcon, PauseIcon, PlayIcon, SpinnerIcon, TvIcon } from './icons'
+import {
+  AUTO_QUALITY,
+  buildQualityOptions,
+  loadSavedHeight,
+  pickLevelForSavedHeight,
+  qualityLabel,
+  saveHeight,
+  type QualityOption,
+} from './tvQuality'
 
 /** Without playback after this long, the stream counts as failed. */
 export const TV_LOAD_LIMIT_MS = 20000
@@ -11,7 +21,19 @@ export const TV_LOAD_LIMIT_MS = 20000
 export const TV_STALL_LIMIT_MS = 15000
 
 type Status = 'loading' | 'playing' | 'paused' | 'failed'
-type Hls = { loadSource(url: string): void; attachMedia(el: HTMLMediaElement): void; on(ev: string, cb: (e: unknown, d: { fatal?: boolean }) => void): void; destroy(): void }
+
+/** Smooth live playback before low delay: stay about four segments behind the live edge and keep a deep buffer. */
+const HLS_CONFIG = {
+  lowLatencyMode: false,
+  liveSyncDurationCount: 4,
+  maxBufferLength: 30,
+  maxMaxBufferLength: 60,
+  backBufferLength: 30,
+  capLevelToPlayerSize: true,
+  startLevel: -1,
+  abrEwmaDefaultEstimate: 1_500_000,
+}
+const HLS_MIME = 'application/vnd.apple.mpegurl'
 
 const buttonClass =
   'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-line-strong bg-surface-raised px-4 text-[15px] font-medium text-ink'
@@ -22,6 +44,11 @@ export function TvPlayer({ channel, onClose }: { channel: Station | null; onClos
   const sectionRef = useRef<HTMLElement>(null)
   const [streamIndex, setStreamIndex] = useState(0)
   const [status, setStatus] = useState<Status>('loading')
+  const hlsRef = useRef<Hls | null>(null)
+  // The quality menu exists only while hls.js plays: the browser's own HLS gives no choice.
+  const [qualities, setQualities] = useState<QualityOption[]>([])
+  const [quality, setQuality] = useState(AUTO_QUALITY)
+  const [autoLabel, setAutoLabel] = useState('')
 
   useEffect(() => {
     const video = videoRef.current
@@ -30,6 +57,9 @@ export function TvPlayer({ channel, onClose }: { channel: Station | null; onClos
     let disposed = false
     let hls: Hls | null = null
     setStatus('loading')
+    setQualities([])
+    setQuality(AUTO_QUALITY)
+    setAutoLabel('')
 
     const fail = () => {
       if (disposed) return
@@ -91,28 +121,60 @@ export function TvPlayer({ channel, onClose }: { channel: Station | null; onClos
     }
     video.addEventListener('playing', onPlaying)
     video.addEventListener('pause', onPause)
-    video.addEventListener('error', fail)
 
     // The radio and the TV never play together.
     getEngine().pause()
 
-    if (video.canPlayType('application/vnd.apple.mpegurl')) {
+    // The browser's own HLS: only where hls.js cannot run. It gives no control over buffer or quality.
+    let nativeErrors = false
+    const playNative = () => {
+      if (disposed) return
+      if (!video.canPlayType(HLS_MIME)) return fail()
+      nativeErrors = true
+      video.addEventListener('error', fail)
       video.src = stream.url
       start()
-    } else {
-      void import('hls.js').then(({ default: HlsLib }) => {
-        if (disposed) return
-        if (!HlsLib.isSupported()) return fail()
-        const instance = new HlsLib({ lowLatencyMode: false })
-        hls = instance as unknown as Hls
-        instance.on(HlsLib.Events.ERROR, (_e, data) => {
-          if (data.fatal) fail()
-        })
-        instance.loadSource(stream.url)
-        instance.attachMedia(video)
-        start()
-      }, fail)
     }
+
+    void import('hls.js').then(({ default: HlsLib }) => {
+      if (disposed) return
+      if (!HlsLib.isSupported()) return playNative()
+      const instance = new HlsLib(HLS_CONFIG)
+      hls = instance
+      hlsRef.current = instance
+      // One repair attempt of each kind. A second fatal error moves to the next stream.
+      let mediaRecovered = false
+      let networkRetried = false
+      instance.on(HlsLib.Events.ERROR, (_e, data) => {
+        // Not fatal (a stalled buffer, a slow segment): hls.js recovers by itself.
+        if (!data.fatal) return
+        if (data.type === HlsLib.ErrorTypes.MEDIA_ERROR && !mediaRecovered) {
+          mediaRecovered = true
+          instance.recoverMediaError()
+        } else if (data.type === HlsLib.ErrorTypes.NETWORK_ERROR && !networkRetried && instance.levels.length > 0) {
+          // The playlist loaded before, so loading can resume. Without a playlist there is nothing to resume.
+          networkRetried = true
+          instance.startLoad()
+        } else fail()
+      })
+      instance.on(HlsLib.Events.MANIFEST_PARSED, () => {
+        if (disposed) return
+        const saved = pickLevelForSavedHeight(instance.levels, loadSavedHeight())
+        if (saved !== AUTO_QUALITY) {
+          instance.startLevel = saved
+          instance.loadLevel = saved
+        }
+        setQualities(buildQualityOptions(instance.levels))
+        setQuality(saved)
+      })
+      instance.on(HlsLib.Events.LEVEL_SWITCHED, (_e, data) => {
+        const level = instance.levels[data.level]
+        if (!disposed && level) setAutoLabel(qualityLabel(level))
+      })
+      instance.loadSource(stream.url)
+      instance.attachMedia(video)
+      start()
+    }, playNative)
 
     return () => {
       disposed = true
@@ -122,8 +184,9 @@ export function TvPlayer({ channel, onClose }: { channel: Station | null; onClos
       claim.release()
       video.removeEventListener('playing', onPlaying)
       video.removeEventListener('pause', onPause)
-      video.removeEventListener('error', fail)
+      if (nativeErrors) video.removeEventListener('error', fail)
       hls?.destroy()
+      hlsRef.current = null
       video.pause()
       video.removeAttribute('src')
       video.load()
@@ -137,6 +200,15 @@ export function TvPlayer({ channel, onClose }: { channel: Station | null; onClos
       getEngine().pause()
       void video.play().catch(() => undefined)
     } else video.pause()
+  }
+
+  function chooseQuality(value: number) {
+    const hls = hlsRef.current
+    if (!hls) return
+    // Takes effect from the next segment. -1 hands the choice back to hls.js.
+    hls.nextLevel = value
+    setQuality(value)
+    saveHeight(value === AUTO_QUALITY ? null : (qualities.find((q) => q.value === value)?.height ?? null))
   }
 
   // Fullscreen holds the whole player, so the buttons stay reachable. Landscape while fullscreen.
@@ -193,14 +265,34 @@ export function TvPlayer({ channel, onClose }: { channel: Station | null; onClos
       </div>
 
       {channel && (
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <button type="button" onClick={toggle} aria-label={status === 'playing' ? 'השהיה' : 'הפעלה'} className={buttonClass}>
             {status === 'playing' ? <PauseIcon /> : <PlayIcon />}
           </button>
           <button type="button" onClick={() => void fullscreen()} aria-label="מסך מלא" className={buttonClass}>
             <FullscreenIcon />
           </button>
-          <span className="min-w-0 flex-1 truncate text-start text-[15px] font-bold">{channel.name}</span>
+          <span className="min-w-24 flex-1 truncate text-start text-[15px] font-bold">{channel.name}</span>
+          {qualities.length >= 2 && status !== 'failed' && (
+            <select
+              aria-label="איכות וידאו"
+              value={quality}
+              onChange={(e) => chooseQuality(Number(e.target.value))}
+              className="min-h-11 max-w-full rounded-full border border-line-strong bg-surface-raised px-3 text-[15px] font-medium text-ink"
+            >
+              {qualities.map((q) =>
+                q.value === AUTO_QUALITY ? (
+                  <option key={q.value} value={q.value}>
+                    {quality === AUTO_QUALITY && autoLabel ? `${q.label} (\u2066${autoLabel}\u2069)` : q.label}
+                  </option>
+                ) : (
+                  <option key={q.value} value={q.value} dir="ltr">
+                    {q.label}
+                  </option>
+                ),
+              )}
+            </select>
+          )}
           <button type="button" onClick={onClose} className={buttonClass}>סגור</button>
         </div>
       )}
