@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { radioStations, tvChannels } from '../data'
 import { radioGroupOrder, tvCategories } from '../data/stations.schema'
 import { filterStations } from './search'
-import { toSections } from './sections'
+import { isSectionOpen, toggleSection, toSections } from './sections'
 
 describe('sections', () => {
   it('follows the given order and keeps the item order inside a section', () => {
@@ -29,5 +29,22 @@ describe('sections', () => {
   it('a search hides the sections with no match', () => {
     const sections = toSections(filterStations(radioStations, 'גלגלצ'), radioGroupOrder, (s) => s.group)
     expect(sections.map((s) => s.key)).toEqual(['army'])
+  })
+  it('tvAudio starts collapsed', () => {
+    expect(isSectionOpen('tvAudio', false, new Set())).toBe(false)
+    expect(isSectionOpen('public', false, new Set())).toBe(true)
+    expect(isSectionOpen('tvAudio', false, toggleSection(new Set(), 'tvAudio'))).toBe(true)
+    expect(isSectionOpen('public', false, toggleSection(new Set(), 'public'))).toBe(false)
+  })
+  it('a search query opens every group', () => {
+    expect(isSectionOpen('tvAudio', true, new Set())).toBe(true)
+    expect(isSectionOpen('public', true, toggleSection(new Set(), 'public'))).toBe(true)
+  })
+  it('the count stays visible when collapsed', () => {
+    const sections = toSections(radioStations, radioGroupOrder, (s) => s.group)
+    const tv = sections.find((s) => s.key === 'tvAudio')
+    expect(tv?.items.length).toBeGreaterThan(0)
+    expect(isSectionOpen('tvAudio', false, new Set())).toBe(false)
+    expect(sections.flatMap((s) => s.items)).toHaveLength(radioStations.length)
   })
 })

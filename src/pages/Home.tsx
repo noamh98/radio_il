@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { radioStations } from '../data'
 import { groupLabels, radioGroupOrder, type Station } from '../data/stations.schema'
-import { SearchIcon } from '../components/icons'
+import { ChevronDownIcon, SearchIcon } from '../components/icons'
 import { MiniPlayer } from '../components/MiniPlayer'
 import { VersionTag } from '../components/VersionTag'
 import { PlayButton } from '../components/PlayButton'
@@ -11,7 +11,7 @@ import { StationBadge } from '../components/StationBadge'
 import { getEngine, usePlayer } from '../player/usePlayer'
 import { prefsStore, usePrefs } from '../state/prefs'
 import { filterStations } from '../state/search'
-import { toSections } from '../state/sections'
+import { isSectionOpen, toggleSection, toSections } from '../state/sections'
 
 /** The last station, shown paused after a fresh start. Browsers block autoplay, so the button plays it. */
 function RestoredMiniPlayer({ station }: { station: Station }) {
@@ -35,6 +35,7 @@ export default function Home() {
   const { station: current } = usePlayer()
   const { favorites, lastStationId } = usePrefs()
   const [query, setQuery] = useState('')
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set())
 
   useEffect(() => {
     if (current) prefsStore.setLastStation(current.id)
@@ -96,13 +97,24 @@ export default function Home() {
           {sections.length === 0 ? (
             <p className="py-6 text-center text-muted">לא נמצאה תחנה</p>
           ) : (
-            sections.map(({ key, items }) => (
+            sections.map(({ key, items }) => {
+              const open = isSectionOpen(key, searching, toggled)
+              return (
               <section key={key} aria-labelledby={`group-${key}`}>
-                <h3 id={`group-${key}`} className="flex items-baseline gap-2 pt-5 pb-1 text-[13px] font-bold text-muted">
-                  {groupLabels[key]}
-                  <span dir="ltr" className="font-normal">{items.length}</span>
+                <h3 id={`group-${key}`} className="pt-3 pb-1 text-[13px] font-bold text-muted">
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={`group-list-${key}`}
+                    onClick={() => setToggled((t) => toggleSection(t, key))}
+                    className="flex min-h-11 w-full items-center gap-2 text-start"
+                  >
+                    {groupLabels[key]}
+                    <span dir="ltr" className="font-normal">{items.length}</span>
+                    <ChevronDownIcon size={18} className={`ms-auto ${open ? 'rotate-180' : ''}`} />
+                  </button>
                 </h3>
-                <ul>
+                <ul id={`group-list-${key}`} hidden={!open}>
                   {items.map((s) => {
                     const selected = current?.id === s.id
                     return (
@@ -125,7 +137,8 @@ export default function Home() {
                   })}
                 </ul>
               </section>
-            ))
+              )
+            })
           )}
         </section>
 
