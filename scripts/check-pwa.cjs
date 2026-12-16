@@ -39,6 +39,15 @@ for (const size of ['192x192', '512x512']) {
   const icon = manifest.icons.find((i) => i.sizes === size)
   if (!icon || !fs.existsSync(path.join(dist, icon.src))) fail(`missing ${size} icon`)
 }
+// 2b. Exactly two shortcuts, each named, each url inside the manifest scope.
+const shortcuts = manifest.shortcuts || []
+if (shortcuts.length !== 2) fail(`expected 2 manifest shortcuts, found ${shortcuts.length}`)
+const scopeUrl = new URL(manifest.scope || './', 'https://example.test/radio_il/manifest.webmanifest')
+for (const s of shortcuts) {
+  if (!s.name) fail('a shortcut has no name')
+  const target = new URL(s.url || '', scopeUrl)
+  if (!s.url || !target.href.startsWith(scopeUrl.href)) fail(`shortcut "${s.name}" url ${s.url} is outside the scope`)
+}
 
 ;(async () => {
   const port = 4174
