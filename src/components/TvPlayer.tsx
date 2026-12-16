@@ -40,7 +40,16 @@ const buttonClass =
   'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-line-strong bg-surface-raised px-4 text-[15px] font-medium text-ink'
 
 /** The video area. Mount it with key={channel id}: a new channel starts from its first stream. Idle placeholder when no channel is chosen; one <video> otherwise. */
-export function TvPlayer({ channel, onClose }: { channel: Station | null; onClose: () => void }) {
+export function TvPlayer({
+  channel,
+  onClose,
+  onFailedChange,
+}: {
+  channel: Station | null
+  onClose: () => void
+  /** Lets the channel list stop calling a dead channel "playing". */
+  onFailedChange?: (failed: boolean) => void
+}) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const sectionRef = useRef<HTMLElement>(null)
   const [streamIndex, setStreamIndex] = useState(0)
@@ -48,6 +57,10 @@ export function TvPlayer({ channel, onClose }: { channel: Station | null; onClos
   const [attempt, setAttempt] = useState(0)
   const [status, setStatus] = useState<Status>('loading')
   const hlsRef = useRef<Hls | null>(null)
+
+  useEffect(() => {
+    onFailedChange?.(status === 'failed')
+  }, [status, onFailedChange])
   // The quality menu exists only while hls.js plays: the browser's own HLS gives no choice.
   const [qualities, setQualities] = useState<QualityOption[]>([])
   const [quality, setQuality] = useState(AUTO_QUALITY)

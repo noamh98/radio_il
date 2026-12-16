@@ -26,6 +26,7 @@ function ChannelBadge({ channel }: { channel: Station }) {
 
 export default function Tv() {
   const [selected, setSelected] = useState<Station | null>(null)
+  const [failed, setFailed] = useState(false)
   const playerRef = useRef<HTMLDivElement>(null)
   const metered = useMeteredConnection()
 
@@ -54,7 +55,7 @@ export default function Tv() {
           </div>
         )}
         <div ref={playerRef}>
-          <TvPlayer key={selected?.id} channel={selected} onClose={() => setSelected(null)} />
+          <TvPlayer key={selected?.id} channel={selected} onClose={() => setSelected(null)} onFailedChange={setFailed} />
         </div>
 
         {sections.map(({ key, items }) => (
@@ -83,15 +84,19 @@ export default function Tv() {
                     <ChannelBadge channel={c} />
                     <div className="min-w-0 flex-1">
                       <div className="text-base font-bold">{c.name}</div>
-                      {on ? (
+                      {on && failed ? (
+                        <div className="text-[13px] font-medium text-warn">לא זמין עכשיו</div>
+                      ) : on ? (
                         <div className="text-[13px] font-medium text-live">מנגן עכשיו</div>
                       ) : (
                         <div className="text-[13px] text-muted">שידור חי</div>
                       )}
                     </div>
-                    <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent">
-                      <PlayIcon />
-                    </span>
+                    {!on && (
+                      <span aria-hidden="true" className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent">
+                        <PlayIcon />
+                      </span>
+                    )}
                   </button>
                 ) : (
                   <div className="flex min-h-18 items-center gap-3 px-3 py-2">

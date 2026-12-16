@@ -90,7 +90,12 @@ for (const size of ['192x192', '512x512']) {
     console.log(`check-pwa: page stream requests ${pageStreamRequests.length}, through service worker ${swStreamRequests.length}`)
   } finally {
     await browser.close()
-    process.kill(-server.pid) // the whole group: npx and the vite process under it
+    try {
+      process.kill(-server.pid) // the whole group: npx and the vite process under it
+    } catch (error) {
+      // The server already exited; do not hide the real error behind ESRCH.
+      if (error.code !== 'ESRCH') throw error
+    }
   }
   if (!process.exitCode) console.log('check-pwa: PASS')
 })()
