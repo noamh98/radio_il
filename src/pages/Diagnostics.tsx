@@ -97,7 +97,8 @@ export default function Diagnostics() {
   const list = targets[set]
   const shown = results[set]
   const report = `version: ${versionLine}\n` + toReport(set, shown, navigator.userAgent, location.origin)
-  const back = backHrefFor(set)
+  // Back to the screen the owner came from (the link's ?set=), not the set chosen on this page.
+  const back = backHrefFor(setFromHash(location.hash))
 
   // Leaving the page stops a running check: its probes must not keep loading streams.
   useEffect(() => () => controller.current?.abort('unmounted'), [])
@@ -105,9 +106,10 @@ export default function Diagnostics() {
   function choose(next: CheckSet) {
     if (running || next === set) return
     setSet(next)
-    setResults(emptyResults())
-    setMarkdown(null)
     setCopied(false)
+    // After a full check the results of every set and the report stay: one tap must not lose a 10-minute run.
+    if (markdown) return
+    setResults(emptyResults())
   }
 
   async function run(sets: readonly CheckSet[]) {
@@ -225,7 +227,7 @@ export default function Diagnostics() {
         )}
       </div>
 
-      {!running && (
+      {!running && !markdown && (
         <div className="mt-4">
           <Alert>הבדיקה המקיפה נמשכת כ-10 דקות ומורידה עד כמה מאות מגה-בייט. עדיף Wi-Fi. השאירו את המסך דלוק.</Alert>
         </div>

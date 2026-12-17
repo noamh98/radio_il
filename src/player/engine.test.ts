@@ -818,6 +818,8 @@ describe('engine warm switch (v1.5)', () => {
     await microtasks()
     expect(media.src).toBe('')
     expect(engine.getSnapshot().state).toBe('paused')
+
+    expect(engine.getAudioInfo()?.warming).toBeUndefined()
   })
 
   it('an outside pause (phone call) aborts the warm-up (signal.aborted) and never switches', async () => {
@@ -829,6 +831,8 @@ describe('engine warm switch (v1.5)', () => {
     await microtasks()
     expect(media.src).toBe('')
     expect(engine.getSnapshot().state).toBe('paused')
+
+    expect(engine.getAudioInfo()?.warming).toBeUndefined()
   })
 
   it('pause() (sleep timer) aborts the warm-up', async () => {
@@ -837,6 +841,8 @@ describe('engine warm switch (v1.5)', () => {
     media.emit('playing')
     engine.pause() // what the sleep timer calls
     expect(warmCalls[0].signal.aborted).toBe(true)
+
+    expect(engine.getAudioInfo()?.warming).toBeUndefined() // the "switching" line goes away
   })
 
   it('stop() aborts the warm-up', async () => {

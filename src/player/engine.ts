@@ -453,6 +453,8 @@ export class PlayerEngine {
     this.warmAbort?.abort()
     this.warmAbort = null
     this.warming = false
+    // Pause, a phone call or the sleep timer: the "switching" line must not stay on screen.
+    if (this.audioInfo?.warming) this.setAudioInfo({ path: this.audioInfo.path, bitrate: this.audioInfo.bitrate })
   }
 
   private clearTimers(): void {

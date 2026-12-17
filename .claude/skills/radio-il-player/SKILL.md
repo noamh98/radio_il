@@ -28,7 +28,7 @@ description: Use when touching playback — src/player/* (engine, browser wiring
 - Cancel the warm-up only in `clearTimers()` and `release()` (abort + `generation` check). Warm-up ending when the state is not
   `loading`/`playing`, or the `generation` changed: no switch.
 - After a switch the watchdog limit is `SC_SWITCH_LIMIT_MS` (5 s); a `sc` that never starts: `fail('sc-switch-timeout')` + `scFailed`. A failed HLS: `coldSc`
-  (cold `sc`, `LOAD_LIMIT_MS`). `warming` shows "עובר לשמע בלבד…" and is cleared on failure or timeout.
+  (cold `sc`, `LOAD_LIMIT_MS`). `warming` shows "עובר לשמע בלבד…" and is cleared on failure, timeout, pause, a phone call and the sleep timer.
 
 ## TV stall and picture-in-picture (`tvStall.ts`, `tvPip.ts`)
 - `stallStep` is pure: time is passed in, nothing reads a clock. Tests drive it with numbers.
