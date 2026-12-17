@@ -139,6 +139,9 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
 - 2026-12-16: TV-as-audio (audioOnly) now feeds only audio to MSE (`audioOnlyBuffer.ts`, wired in `browser.ts` createHls): a muxed TS stream gave the engine element a video SourceBuffer and Android Chrome pauses such media in the background.
 
 ### 2026-12-17
+- Released 1.5.0 (ee8482a, deploy success). Final review (opus): release; F1–F4 fixed before release (switching line
+  cleared on pause, full-check report kept, back link to the screen you came from, alert hidden after a report).
+  check:pwa PASS (a leftover review preview server first blocked it). Owner phone checks: plan v1.5 section 8.
 - Owner phone report, tv-audio, v1.4.1 (step 0 of plan v1.5), valid run (every warm-fetch ~10.1–10.7 s = cold server):
   native right after the warm-up was fast on keshet-12, now-14, knesset, channel-16 (0.37–0.46 s), slow on reshet-13
   (10.8 s); economy-10 native FAIL(AbortError) twice. native-again slow on reshet-13, now-14, channel-16 (~10.5 s):
