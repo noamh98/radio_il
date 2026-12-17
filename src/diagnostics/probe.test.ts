@@ -82,7 +82,77 @@ describe('probePathFor', () => {
     vi.stubGlobal('fetch', fetchSpy)
     const r = await probeStream({ id: 's', name: 'S' } as Station, { url: 'https://x.test/a', format: 'aac' } as Stream, 'audio-lowest', new AbortController().signal)
     expect(r).toMatchObject({ native: { ok: true }, hlsjs: null, audio: { path: 'sc', bitrate: null } })
-    expect(tags).toEqual(['audio'])
-    expect(fetchSpy).toHaveBeenCalledTimes(1) // the header probe only, no master playlist
+    expect(tags).toEqual(['audio', 'audio'])
+    expect(fetchSpy).toHaveBeenCalledTimes(2) // the warm-up and the header probe, no master playlist
+  })
+
+  describe('sc probe order', () => {
+    function setup(opts: { fetchImpl?: (url: string, init?: RequestInit) => Promise<unknown>; play?: (el: FakeEl) => void } = {}) {
+      const log: string[] = []
+      class El extends FakeEl {
+        muted = false
+        preload = ''
+        src = ''
+        canPlayType = () => ''
+        pause = () => {}
+        removeAttribute = () => {}
+        load = () => {}
+        constructor() {
+          super()
+          log.push('audio')
+          this.play = vi.fn(() => {
+            if (opts.play) opts.play(this)
+            else {
+              this.currentTime = 1
+              queueMicrotask(() => this.dispatchEvent(new Event('timeupdate')))
+            }
+            return Promise.resolve()
+          })
+        }
+      }
+      vi.stubGlobal('document', { createElement: () => new El() })
+      const inits: (RequestInit | undefined)[] = []
+      vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+        inits.push(init)
+        log.push(init?.mode === 'no-cors' ? 'fetch-warm' : 'fetch-headers')
+        if (opts.fetchImpl) return opts.fetchImpl(url, init)
+        return Promise.resolve({ status: 200, headers: new Headers({ 'content-type': 'audio/aac' }) })
+      }))
+      return { log, inits }
+    }
+    const run = (signal = new AbortController().signal) =>
+      probeStream({ id: 's', name: 'S' } as Station, { url: 'https://x.test/a', format: 'aac' } as Stream, 'audio-lowest', signal)
+
+    it('sc probe order: warm-up fetch (no-cors), then audio element, then a second audio element; probeHeaders last', async () => {
+      const { log, inits } = setup()
+      await run()
+      expect(log).toEqual(['fetch-warm', 'audio', 'audio', 'fetch-headers'])
+      expect(inits[0]).toMatchObject({ mode: 'no-cors', cache: 'no-store', credentials: 'include' })
+    })
+
+    it('the sc result carries warm.fetch and warm.again', async () => {
+      setup()
+      const r = await run()
+      expect(r).toMatchObject({ warm: { fetch: { ok: true }, again: { ok: true } }, native: { ok: true } })
+    })
+
+    it('a signal aborted during the warm-up returns cancelled', async () => {
+      const ctl = new AbortController()
+      setup({
+        fetchImpl: (_u, init) =>
+          new Promise((_res, rej) => {
+            init?.signal?.addEventListener('abort', () => rej(new DOMException('x', 'AbortError')))
+            queueMicrotask(() => ctl.abort())
+          }),
+      })
+      expect(await run(ctl.signal)).toEqual({ cancelled: true })
+    })
+
+    it('a failed warm-up is reported and the native probe still runs', async () => {
+      const { log } = setup({ fetchImpl: (_u, init) => (init?.mode === 'no-cors' ? Promise.reject(new TypeError('net')) : Promise.resolve({ status: 200, headers: new Headers() })) })
+      const r = await run()
+      expect(r).toMatchObject({ warm: { fetch: { ok: false, error: 'network' } }, native: { ok: true } })
+      expect(log).toContain('audio')
+    })
   })
 })

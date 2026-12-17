@@ -46,6 +46,8 @@ export type ProbeResult = {
   level?: LevelInfo | null
   /** Audio-only check: the audio path in use. */
   audio?: AudioProbe
+  /** Plain-audio (sc) check: the warm-up request, and a second playback right after the first. */
+  warm?: { fetch: Outcome; again: Outcome }
 }
 
 export type Verdict = 'plays' | 'fails'
@@ -92,7 +94,9 @@ export function reportHeader(set: CheckSet, results: ProbeResult[], userAgent: s
 export function toReport(set: CheckSet, results: ProbeResult[], userAgent: string, origin: string): string {
   const lines = results.map((r) => {
     const paths = [
+      r.warm && outcomeField('warm-fetch', r.warm.fetch),
       r.native && outcomeField('native', r.native),
+      r.warm && outcomeField('native-again', r.warm.again),
       r.hlsjs && outcomeField('hlsjs', r.hlsjs),
       r.audio && audioText(r.audio),
       r.level !== undefined && levelText(r.level),

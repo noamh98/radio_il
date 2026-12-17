@@ -27,6 +27,13 @@ describe('diagnostics summary', () => {
     expect(text).toContain('PLAYS | s | hls')
     expect(text).toContain('https://a.example/s')
   })
+  it('the sc line reports warm-fetch, native and native-again with outcomeField', () => {
+    const r: ProbeResult = { ...base, format: 'aac', native: { ok: true, ms: 2400 }, warm: { fetch: { ok: false, ms: null, error: 'timeout' }, again: { ok: true, ms: 300 } } }
+    expect(toReport('tv-audio', [r], 'UA', 'https://x.example')).toContain('warm-fetch=FAIL(timeout) native=ok(2400ms) native-again=ok(300ms)')
+    const net: ProbeResult = { ...r, warm: { fetch: { ok: false, ms: null, error: 'network' }, again: r.warm!.again } }
+    expect(toReport('tv-audio', [net], 'UA', 'https://x.example')).toContain('warm-fetch=FAIL(network)')
+    expect(toReport('tv-audio', [{ ...r, warm: { fetch: { ok: true, ms: 1200 }, again: r.warm!.again } }], 'UA', 'x')).toContain('warm-fetch=ok(1200ms) native=')
+  })
   it('the report header names its set on the first line, for each of the three sets', () => {
     for (const set of checkSets) {
       const header = reportHeader(set, [base], 'UA', 'https://x.example')

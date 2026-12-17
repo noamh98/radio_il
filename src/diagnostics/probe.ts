@@ -1,11 +1,13 @@
 import type { Station, Stream } from '../data/stations.schema'
 import { resolveAudioRendition } from '../player/audioRendition'
+import { warmUp } from '../player/scWarmUp'
 import { capToCheapestLevel, lowestLevelConfig, watchBitrate } from '../player/lowestLevel'
 import type { ProbeMode } from './sets'
 import type { LevelInfo, Outcome, ProbeResult } from './summary'
 
 const PLAY_TIMEOUT_MS = 15000
 const FETCH_TIMEOUT_MS = 8000
+const WARM_TIMEOUT_MS = 20000
 
 /** Reads the status and content type. A refusal means CORS or network: the browser does not say which. */
 async function probeHeaders(url: string, signal: AbortSignal): Promise<Pick<ProbeResult, 'httpStatus' | 'contentType' | 'cors'>> {
@@ -148,15 +150,24 @@ export function probePathFor(stream: Pick<Stream, 'format'>, mode: ProbeMode): P
 export async function probeStream(station: Station, stream: Stream, mode: ProbeMode, signal: AbortSignal): Promise<ProbeResult | ProbeCancelled> {
   const cancelled: ProbeCancelled = { cancelled: true }
   if (signal.aborted) return cancelled
-  const headers = await probeHeaders(stream.url, signal)
-  if (signal.aborted) return cancelled
-  const base = { stationId: station.id, stationName: station.name, url: stream.url, format: stream.format, ...headers }
   const path = probePathFor(stream, mode)
+  const identity = { stationId: station.id, stationName: station.name, url: stream.url, format: stream.format }
   if (path === 'native-audio') {
+    // Cold-server order: wake it, play, play again at once; the header probe goes last so it cannot warm the server first.
+    const w = await warmUp(stream.url, { fetch: (u, i) => fetch(u, i), signal, timeoutMs: WARM_TIMEOUT_MS })
+    if (signal.aborted) return cancelled
+    const warmFetch: Outcome = w.ok ? { ok: true, ms: w.ms } : { ok: false, ms: null, error: w.reason }
     const native = await probeNative(stream, signal, 'audio')
     if (signal.aborted) return cancelled
-    return { ...base, native, hlsjs: null, audio: { path: 'sc', bitrate: null } }
+    const again = await probeNative(stream, signal, 'audio')
+    if (signal.aborted) return cancelled
+    const headers = await probeHeaders(stream.url, signal)
+    if (signal.aborted) return cancelled
+    return { ...identity, ...headers, native, hlsjs: null, audio: { path: 'sc', bitrate: null }, warm: { fetch: warmFetch, again } }
   }
+  const headers = await probeHeaders(stream.url, signal)
+  if (signal.aborted) return cancelled
+  const base = { ...identity, ...headers }
   if (path === 'hls-lowest') {
     // The same choice as the radio engine: a separate audio track alone, otherwise the cheapest level.
     const rendition = await resolveAudioRendition(stream.url)

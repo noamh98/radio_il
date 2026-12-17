@@ -149,3 +149,4 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
   engine path `direct` with a "שמע בלבד" line and no cellular warning, `probePathFor` and native-audio probe, `unknown` codecs.
 - Removed (owner): all Arabic content (`a-shams`, `makan-33`, the `arabic` group). Favorites for them are dropped silently.
 - Released 1.4.0 in docs and `package.json` (phase 5). Owner phone checks pending.
+- 2026-12-17: 1.4.1 adds warm-up timings (`warm-fetch`, `native`, `native-again`) to the tv-audio report; gate per plan v1.5 (`docs/plans/radio-il-v1.5.md`).
