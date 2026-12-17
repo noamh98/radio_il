@@ -16,7 +16,7 @@ const targets: Record<CheckSet, ReturnType<typeof targetsFor>> = {
 const setNotes: Record<CheckSet, string> = {
   radio: 'תחנות הרדיו בלבד.',
   tv: 'ערוצי הטלוויזיה, עם תמונה.',
-  'tv-audio': 'ערוצי הטלוויזיה כמו שהרדיו מנגן אותם: ערוץ שמע נפרד כשיש, אחרת האיכות הנמוכה ביותר.',
+  'tv-audio': 'ערוצי הטלוויזיה כמו שהרדיו מנגן אותם: שמע בלבד כשיש, אחרת האיכות הנמוכה ביותר.',
 }
 
 function outcomeText(o: Outcome | null): string {
@@ -28,7 +28,7 @@ function LevelLine({ level }: { level: LevelInfo | null }) {
   if (!level) return <dd>לא ידוע</dd>
   return (
     <dd dir="ltr" className="text-end">
-      {level.index + 1}/{level.count} · {level.hasVideo ? `${level.height ?? '?'}p` : 'audio'} · {Math.round(level.bitrate / 1000)} kbps · ~{mbPerHour(level.bitrate)} MB/h
+      {level.index + 1}/{level.count} · {level.hasVideo === null ? 'לא ידוע' : level.hasVideo ? `${level.height ?? '?'}p` : 'audio'} · {Math.round(level.bitrate / 1000)} kbps · ~{mbPerHour(level.bitrate)} MB/h
     </dd>
   )
 }
@@ -36,7 +36,7 @@ function LevelLine({ level }: { level: LevelInfo | null }) {
 function AudioLine({ audio }: { audio: AudioProbe }) {
   return (
     <dd>
-      {audio.path === 'rendition' ? 'ערוץ שמע נפרד' : 'בתוך הווידאו'}
+      {audio.path === 'sc' ? 'שמע בלבד (sc)' : audio.path === 'rendition' ? 'ערוץ שמע נפרד' : 'בתוך הווידאו'}
       {audio.bitrate !== null && audio.bitrate > 0 && (
         <>
           {' · '}

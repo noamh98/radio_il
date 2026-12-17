@@ -12,15 +12,17 @@ export type LevelInfo = {
   height: number | null
   /** Bits per second, as the manifest declares. */
   bitrate: number
-  hasVideo: boolean
+  /** Null when the manifest gives no codecs: unknown, not audio-only. */
+  hasVideo: boolean | null
   /** The highest level that a fragment was really loaded from. Null when none loaded. */
   maxLoaded: number | null
 }
 
 /** Audio-only check: where the sound came from. */
 export type AudioProbe = {
-  /** rendition = a separate audio track played alone. muxed = the sound inside the cheapest video level. */
-  path: 'rendition' | 'muxed'
+  /** rendition = a separate audio track played alone. muxed = the sound inside the cheapest video level.
+   * sc = a plain (Shoutcast-style) audio stream played by the browser's own audio element. */
+  path: 'rendition' | 'muxed' | 'sc'
   /** Bits per second in use. Null when not known. */
   bitrate: number | null
   /** Set when a separate audio track exists but did not play, so the check went back to muxed. */
@@ -65,7 +67,7 @@ export function mbPerHour(bitrate: number): number {
 /** Short ASCII description of a level: `level=0/4 240p 350kbps ~158MB/h loaded<=0`. */
 export function levelText(level: LevelInfo | null | undefined): string {
   if (!level) return 'level=?'
-  const picture = level.hasVideo ? `${level.height ?? '?'}p` : 'audio-only'
+  const picture = level.hasVideo === null ? 'unknown' : level.hasVideo ? `${level.height ?? '?'}p` : 'audio-only'
   const loaded = level.maxLoaded === null ? 'loaded=none' : `loaded<=${level.maxLoaded}`
   return `level=${level.index}/${level.count} ${picture} ${Math.round(level.bitrate / 1000)}kbps ~${mbPerHour(level.bitrate)}MB/h ${loaded}`
 }

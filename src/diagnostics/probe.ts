@@ -28,7 +28,7 @@ async function probeHeaders(url: string, signal: AbortSignal): Promise<Pick<Prob
 function newMediaElement(tag: 'video' | 'audio'): HTMLMediaElement {
   const el = document.createElement(tag)
   el.muted = true // the test is silent; muted playback needs no user gesture
-  if (el instanceof HTMLVideoElement) el.playsInline = true
+  if (tag === 'video') (el as HTMLVideoElement).playsInline = true
   el.preload = 'none'
   return el
 }
@@ -82,8 +82,8 @@ export function waitForPlayback(
   })
 }
 
-async function probeNative(stream: Stream, signal: AbortSignal): Promise<Outcome> {
-  const el = newMediaElement('video')
+async function probeNative(stream: Stream, signal: AbortSignal, tag: 'video' | 'audio' = 'video'): Promise<Outcome> {
+  const el = newMediaElement(tag)
   if (stream.format === 'hls' && el.canPlayType('application/vnd.apple.mpegurl') === '') {
     return { ok: false, ms: null, error: 'no-native-hls' }
   }
@@ -113,7 +113,8 @@ async function probeHlsJs(lowest: boolean, sourceUrl: string, signal: AbortSigna
     watchBitrate(Hls, hls, (value) => (bitrate = value))
     capToCheapestLevel(Hls, hls, (index, levels) => {
       const picked = levels[index]
-      const hasVideo = Boolean(picked.videoCodec)
+      // No codec string at all: the manifest does not say, so the level is "unknown", not "audio-only".
+      const hasVideo = picked.videoCodec ? true : picked.audioCodec ? false : null
       level = { index, count: levels.length, height: hasVideo ? picked.height || null : null, bitrate: picked.bitrate, hasVideo, maxLoaded: null }
     })
     hls.on(Hls.Events.FRAG_LOADED, (_event, data) => {
@@ -135,13 +136,28 @@ async function probeHlsJs(lowest: boolean, sourceUrl: string, signal: AbortSigna
   }
 }
 
+/** How a stream is checked: the browser's audio element alone, hls.js held on the lowest level, or the full check. */
+export type ProbePath = 'native-audio' | 'hls-lowest' | 'full'
+
+/** Pure. In `audio-lowest` mode a stream that is not HLS plays as the radio plays it: the plain audio element. */
+export function probePathFor(stream: Pick<Stream, 'format'>, mode: ProbeMode): ProbePath {
+  if (mode !== 'audio-lowest') return 'full'
+  return stream.format === 'hls' ? 'hls-lowest' : 'native-audio'
+}
+
 export async function probeStream(station: Station, stream: Stream, mode: ProbeMode, signal: AbortSignal): Promise<ProbeResult | ProbeCancelled> {
   const cancelled: ProbeCancelled = { cancelled: true }
   if (signal.aborted) return cancelled
   const headers = await probeHeaders(stream.url, signal)
   if (signal.aborted) return cancelled
   const base = { stationId: station.id, stationName: station.name, url: stream.url, format: stream.format, ...headers }
-  if (mode === 'audio-lowest') {
+  const path = probePathFor(stream, mode)
+  if (path === 'native-audio') {
+    const native = await probeNative(stream, signal, 'audio')
+    if (signal.aborted) return cancelled
+    return { ...base, native, hlsjs: null, audio: { path: 'sc', bitrate: null } }
+  }
+  if (path === 'hls-lowest') {
     // The same choice as the radio engine: a separate audio track alone, otherwise the cheapest level.
     const rendition = await resolveAudioRendition(stream.url)
     if (signal.aborted) return cancelled

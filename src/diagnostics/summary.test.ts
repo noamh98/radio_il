@@ -51,6 +51,8 @@ describe('diagnostics summary', () => {
     expect(levelText(level)).toBe('level=0/4 240p 350kbps ~157.5MB/h loaded<=0')
     expect(levelText({ ...level, index: 3, hasVideo: false, height: null, bitrate: 96000, maxLoaded: null }))
       .toBe('level=3/4 audio-only 96kbps ~43.2MB/h loaded=none')
+    expect(levelText({ ...level, index: 3, hasVideo: null, height: null, bitrate: 96000, maxLoaded: null }))
+      .toBe('level=3/4 unknown 96kbps ~43.2MB/h loaded=none')
     expect(levelText(null)).toBe('level=?')
   })
   it('a radio or tv report line has no level field', () => {
@@ -75,6 +77,20 @@ describe('diagnostics summary', () => {
     const r: ProbeResult = { ...base, native: null, hlsjs: { ok: true, ms: 700 }, level, audio: { path: 'muxed', bitrate: 350000 } }
     expect(toReport('tv-audio', [r], 'UA', 'o').split('\n')[4])
       .toContain('hlsjs=ok(700ms) audio=muxed 350kbps ~157.5MB/h level=0/4 240p 350kbps ~157.5MB/h loaded<=0')
+  })
+  it('a level without codecs reports unknown', () => {
+    expect(levelText({ ...level, hasVideo: null })).toContain(' unknown ')
+    expect(levelText({ ...level, hasVideo: null })).not.toContain('audio-only')
+  })
+  it('audioText labels an sc path', () => {
+    expect(audioText({ path: 'sc', bitrate: null })).toBe('audio=sc bitrate=unknown')
+  })
+  it('toReport on an sc result with native set and hlsjs null', () => {
+    const r: ProbeResult = { ...base, format: 'aac', native: { ok: true, ms: 420 }, hlsjs: null, audio: { path: 'sc', bitrate: null } }
+    const line = toReport('tv-audio', [r], 'UA', 'o').split('\n')[4]
+    expect(line).toContain('| native=ok(420ms) audio=sc bitrate=unknown |')
+    expect(line).not.toContain('hlsjs=')
+    expect(line).not.toContain('level=')
   })
   it('converts a bitrate to megabytes per hour', () => {
     expect(mbPerHour(128000)).toBe(57.6)
