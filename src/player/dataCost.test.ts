@@ -51,6 +51,17 @@ describe('direct path', () => {
   })
 })
 
+describe('warming', () => {
+  it('no cellular warning while warming', () => {
+    expect(shouldWarnCellular({ group: 'tvAudio' }, 'playing', true, 'lowest-level', true)).toBe(false)
+    expect(shouldWarnCellular({ group: 'tvAudio' }, 'playing', true, 'lowest-level', false)).toBe(true)
+  })
+  it('dataCost line hidden while warming', () => {
+    expect(showsDataCost({ group: 'tvAudio' }, 'playing', true)).toBe(false)
+    expect(showsDataCost({ group: 'tvAudio' }, 'playing', false)).toBe(true)
+  })
+})
+
 describe('showsDataCost', () => {
   it('is for the sound of a TV channel only, while data flows', () => {
     expect(showsDataCost({ group: 'tvAudio' }, 'playing')).toBe(true)

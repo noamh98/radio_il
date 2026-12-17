@@ -41,7 +41,7 @@ export default function NowPlaying() {
   }
 
   const engine = getEngine()
-  const dataCost = showsDataCost(station, state) ? mbPerHourRounded(audioInfo?.bitrate) : null
+  const dataCost = showsDataCost(station, state, audioInfo?.warming) ? mbPerHourRounded(audioInfo?.bitrate) : null
   const go = (step: 1 | -1) => engine.play(neighbor(tabListFor(station, favorites), station, step))
 
   return (
@@ -69,6 +69,7 @@ export default function NowPlaying() {
             {audioInfo?.path === 'audio-rendition' && ' · שמע בלבד'}
           </p>
         )}
+        {audioInfo?.warming && <p className="text-center text-sm text-muted">עובר לשמע בלבד…</p>}
         {audioInfo?.path === 'direct' && <p className="text-center text-sm text-muted">שמע בלבד</p>}
       </main>
 
@@ -87,7 +88,7 @@ export default function NowPlaying() {
 
         <SleepTimerButton />
 
-        {shouldWarnCellular(station, state, metered, audioInfo?.path) && (
+        {shouldWarnCellular(station, state, metered, audioInfo?.path, audioInfo?.warming) && (
           <Alert>אתה ברשת סלולרית. שמע של ערוץ טלוויזיה צורך הרבה נתונים.</Alert>
         )}
         {state === 'reconnecting' && <Alert>החיבור נקטע. מנסה להתחבר שוב.</Alert>}

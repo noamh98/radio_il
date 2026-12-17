@@ -25,11 +25,12 @@ export function shouldWarnCellular(
   state: PlayerState,
   metered: boolean,
   path?: AudioPath | null,
+  warming?: boolean,
 ): boolean {
-  return path !== 'direct' && station?.group === 'tvAudio' && isLoadingData(state) && metered
+  return !warming && path !== 'direct' && station?.group === 'tvAudio' && isLoadingData(state) && metered
 }
 
 /** The data-cost line is for the sound of a TV channel only, while data flows. */
-export function showsDataCost(station: Pick<Station, 'group'> | null, state: PlayerState): boolean {
-  return station?.group === 'tvAudio' && isLoadingData(state)
+export function showsDataCost(station: Pick<Station, 'group'> | null, state: PlayerState, warming?: boolean): boolean {
+  return !warming && station?.group === 'tvAudio' && isLoadingData(state)
 }
