@@ -1,6 +1,6 @@
 # תוכנית מימוש — radio_il 1.5.0: התחלה מיידית ומעבר שקט לשמע בלבד
 
-מצב: טיוטה. תאריך: 17.12.2026. גרסה חיה: 1.4.0.
+מצב: עברה שיפור (opus) ו-QA (opus). מחכה לאישור הבעלים. תאריך: 17.12.2026. גרסה חיה: 1.4.0.
 שער התוכנית (כלל הבעלים): סוכן שיפור (opus) ואחריו סוכן QA (opus), לפני שהבעלים רואה אותה.
 
 ## 1. הבעיה
@@ -14,7 +14,7 @@
 האפליקציה עוברת אליו. מחיר שהבעלים שמע: בערך 1MB לכל הפעלה, וקפיצה קטנה בשמע.
 **תיקון אחרי סוכן השיפור:** המחיר האמיתי כ-2–3MB לכל הפעלה (hls.js טוען כ-4 מקטעים מראש, 0.7–0.9Mbps), והתוכן קופץ קדימה כ-15–25 שניות במעבר (HLS מנגן כ-4 מקטעים אחרי השידור החי; sc קרוב לחי). הבעלים מקבל את המספרים המתוקנים לפני האישור.
 
-**ספק שצריך להוכיח קודם:** בדוח 1.4.0 הבדיקה כבר שלחה `fetch` (CORS) לכתובת ה-sc לפני הניגון, ובכל זאת ערוץ הכנסת וערוץ 10 התחילו אחרי כ-10.5 שניות. ייתכן ש-`fetch` אינו מחמם את השרת (הכותרות מגיעות לפני הנתונים, הפניה לשרת מטמון אחר, חיבור נפרד). לכן שלב 0 מודד בטלפון לפני שבונים.
+**ספק שצריך להוכיח קודם:** לא ידוע אם `fetch` מחמם את השרת (ייתכן שהכותרות מגיעות לפני הנתונים, הפניה לשרת מטמון אחר, חיבור נפרד). ב-1.4.0 ה-`fetch` של הבדיקה נעצר אחרי 8 שניות ודווח `cors=blocked`, ולכן הדוח לא מראה אם הוא מחמם. שלב 0 מודד בטלפון לפני שבונים.
 
 ## 2. הרעיון
 
@@ -29,8 +29,8 @@
    `release()` (סדר `selfPausing`/`load()` נשמר), `loading`, `stateSince`, השומר ו-`setAudioInfo(direct)` — אין קוד מעבר נפרד.
    קבוע `SC_SWITCH_LIMIT_MS = 5000`: אחרי מעבר, השומר משתמש בו במקום `LOAD_LIMIT_MS`. אם ה-sc לא מתחיל תוך 5 שניות —
    `fail('sc-switch-timeout')`, `scFailed`, חזרה ל-HLS עד ההקשה הבאה.
-4. **כשל.** אם החימום נכשל או עבר את המגבלה: נשארים ב-HLS. כשל ב-HLS המוסט: `fail()` מעביר ל-`streamIndex 1` (בלי חימום).
-   כשל ב-sc אחרי המעבר: `fail()` מעביר ל-1. `scFailed` (נוקה רק ב-`play()`, כמו `renditionFailed`): אחרי כשל sc, סבב ניסיון חוזר מנגן HLS בלי חימום.
+4. **כשל.** אם החימום נכשל או עבר את המגבלה: נשארים ב-HLS. נפילה לנגן ה-rendition מתחילה את החימום מחדש.
+   כשל ב-HLS המוסט: לנגן מיד את ה-sc קר, בלי חימום, עם `LOAD_LIMIT_MS` (המסלול של 1.4.0); אחר כך הסדר הרגיל. כשל ב-sc אחרי המעבר: `fail()` מעביר ל-1. `scFailed` (נוקה רק ב-`play()`, כמו `renditionFailed`): אחרי כשל sc, סבב ניסיון חוזר מנגן HLS בלי חימום.
 5. **השהיה והמשך.** `resume` מתחבר מחדש (כמו היום) — שוב HLS מיידי וחימום. אם השרת עדיין חם, החימום מסתיים מהר והמעבר מוקדם.
 
 כלל `generation`: כל צעד אסינכרוני (החימום, המעבר) בודק את ה-`generation` שלו. ביטול החימום (`abort` + בדיקת `generation`)
@@ -44,9 +44,9 @@
 
 | # | שלב | תוצר | קבצים |
 |---|---|---|---|
-| 0 | מדידה בטלפון (שחרור 1.4.1) | `scWarmUp.ts` משותף למנוע ולבדיקה. בסט `tv-audio`, לכל זרם sc: (1) `warmUp` בשיטה א ואז `probeNative`; (2) מיד אחר כך `probeNative` שוב. שורת הדוח: `warm-fetch=ok(…ms) native-after=…ms native-again=…ms`. **שער:** שלב 2 נבנה רק אם בדוח (אחרי 5 דקות בלי האזנה) `native-again` קצר (מתחת ל-3 שניות) ב-4 מ-6 לפחות. אם גם `native-after` קצר — שיטה א; אחרת שיטה ב. אם גם `native-again` ארוך — החימום לא עובד בטלפון, וההחלטה חוזרת לבעלים | `src/diagnostics/probe.ts`, `summary.ts` + בדיקות, `src/player/scWarmUp.ts` + בדיקה |
-| 1 | חימום טהור (שיטה ב, אם נבחרה) | `src/player/scWarmUp.ts` · `warmUp(url, { fetch, signal, timeoutMs })` → `Promise<boolean>`: true כשהתשובה הגיעה; מבטל את ההורדה; false בכשל, בזמן או בביטול. כל התלויות מוזרקות | `src/player/scWarmUp.ts` + בדיקה (שיטה א כבר בשלב 0) |
-| 2 | המנוע | `EngineDeps.warmUp?` (מוזרק; `browser.ts` מחבר את `warmUp` עם `fetch` של הדפדפן). ב-`connect()`: לתחנת tvAudio שהזרם הנוכחי שלה הוא sc ועוד לא "חומם" בחיבור הזה — מנגנים את ה-HLS הבא ומפעילים חימום; בהצלחה, מעבר ל-sc. מצב פנימי `warmingFor` (url) ו-`AbortController`. בלי חימום (`warmUp` חסר, או אחרי שה-sc נכשל): ההתנהגות של 1.4.0 | `src/player/engine.ts` + `engine.test.ts`, `src/player/browser.ts` |
+| 0 | מדידה בטלפון (שחרור 1.4.1) | `scWarmUp.ts` משותף למנוע ולבדיקה. בסט `tv-audio`, לכל זרם sc, בסדר הזה: (1) `warmUp` בשיטה א (`warm-fetch`, ומבדיל `FAIL(timeout)` מ-`FAIL(network)`); (2) `probeNative` (= `native`, השדה שהפסיקה קוראת); (3) מיד אחר כך `probeNative` שוב (`native-again`); (4) רק אז `probeHeaders`. שדה חדש אופציונלי `ProbeResult.warm?: { fetch: Outcome; again: Outcome }`. השורה, עם `outcomeField`: `warm-fetch=ok(…ms) native=ok(…ms) native-again=ok(…ms)`. **שער:** הריצה תקפה רק אם בשורת sc אחת לפחות `warm-fetch` > 3000ms או `native` > 5000ms (פגשה שרת קר). אחרת: לחזור אחרי 15 דקות בלי האזנה. **שיטה א:** `native` < 3000ms בכל 6 השורות. **שיטה ב:** יש שורה עם `native` > 5000ms, וכל השורות `native-again` < 3000ms. אם `native-again` > 5000ms בשורה כלשהי של ריצה תקפה — החימום לא עובד, וההחלטה חוזרת לבעלים | `src/diagnostics/probe.ts`, `summary.ts` + בדיקות (כולל עדכון `probe.test.ts:61`: תגים `['audio','audio']`, 2 fetch), `src/player/scWarmUp.ts` + בדיקה (שיטה א), `package.json`, `package-lock.json` (1.4.1), שורה ב-HANDOFF |
+| 1 | חימום בנגן נסתר (רק אם שלב 0 בחר בשיטה ב) | `warmUpByMedia(url, { createAudio, signal, timeoutMs })` → `Promise<boolean>`: `<audio>` מושתק, `preload='none'`; true באירוע `playing`, ואז שחרור (pause → removeAttribute('src') → load()); false ב-`error`, בזמן או בביטול; משחרר את הרכיב בכל מקרה | `src/player/scWarmUp.ts` + בדיקה |
+| 2 | המנוע | `EngineDeps.warmUp?` (מוזרק; `browser.ts` מחבר את השיטה שנבחרה בשלב 0). ב-`connect()`: לתחנת tvAudio שהזרם הנוכחי שלה הוא sc ועוד לא "חומם" בחיבור הזה — מנגנים את ה-HLS הבא ומפעילים חימום; בהצלחה, מעבר ל-sc. מצב פנימי `warmingFor` (url) ו-`AbortController`. בלי חימום ובלי הסטה רק כש-`deps.warmUp` חסר (סדר 1.4.0: sc קודם). עם `scFailed`, `connect()` באינדקס 0 מדלג על ה-sc ומנגן את `streams[1]` מוסט, בלי חימום. ה-`setAudioInfo` ב-`engine.ts:221` שומר את `warming`. `warming` נקבע רק כ-`true` ונשמט אחרת, כדי שבדיקות `toEqual` קיימות יישארו תקפות | `src/player/engine.ts` + `engine.test.ts`, `src/player/browser.ts` |
 | 3 | הנגן המלא | בזמן ש-HLS מנגן והחימום רץ (`audioInfo.warming`): שורה "עובר לשמע בלבד…" במקום שורת עלות הנתונים, ובלי הודעת סלולר. `shouldWarnCellular(..., path, warming)` | `src/player/dataCost.ts` + בדיקה, `src/pages/NowPlaying.tsx` |
 | 4 | שחרור 1.5.0 | גרסה, מסמכים (AGENTS — HLS choice; HANDOFF; ARCHITECTURE; radio-il-player SKILL — כלל החימום), סקירה סופית (opus), דחיפה ל-`main` | מסמכים, `package.json`, `package-lock.json` |
 
@@ -56,9 +56,9 @@
 
 | שלב | בדיקות |
 |---|---|
-| 0 | `the sc line reports warm-fetch, native-after and native-again`; `warmUp uses mode no-cors, cache no-store, credentials include` |
-| 1 | `warmUp resolves true when the response arrives and aborts the body`; `false on a network error`; `false after the time limit, and the request is aborted`; `false at once when the signal is aborted` |
-| 2 | `a tvAudio station with sc first plays its HLS at once and starts a warm-up`; `after a successful warm-up it switches to sc and reports path direct`; `a failed warm-up keeps HLS`; `pause during the warm-up aborts it and never switches`; `a station change during the warm-up drops the old switch (generation)`; `if sc fails after the switch, the engine falls back to HLS`; `a warm-up that ends while HLS is still loading switches at once`; `an outside pause (phone call) aborts the warm-up (signal.aborted) and never switches`; `pause() (sleep timer) aborts the warm-up`; `the switch does not enter paused (selfPausing through release)`; `sc that does not start within SC_SWITCH_LIMIT_MS goes back to HLS and the retry cycle does not warm again`; `HLS fatal while warming goes to streams[1] without a warm-up`; `NotAllowedError on the switch play() → paused`; `without warmUp in deps the 1.4.0 order stays (sc first)` (בדיקת שמירה). Fixture: `[{url: sc, format:'aac'}, {url: m3u8, format:'hls', audioOnly:true}]` |
+| 0 | `the sc line reports warm-fetch, native and native-again with outcomeField`; `sc probe order: warm-up fetch (no-cors), then audio element, then a second audio element; probeHeaders last`; `a signal aborted during the warm-up returns cancelled`; `warmUp uses mode no-cors, cache no-store, credentials include`; `warmUp resolves true when the response arrives and aborts the body`; `false on a network error`; `false after the time limit (reported as timeout), and the request is aborted`; `false at once when the signal is aborted` |
+| 1 | `warmUpByMedia: true on playing and the element is released`; `false on error`; `false after the limit, released`; `false at once when aborted` |
+| 2 | `a tvAudio station with sc first plays its HLS at once and starts a warm-up`; `after a successful warm-up it switches to sc and reports path direct`; `a failed warm-up keeps HLS`; `pause during the warm-up aborts it and never switches`; `a station change during the warm-up drops the old switch (generation)`; `if sc fails after the switch, the engine falls back to HLS`; `a warm-up that ends while HLS is still loading switches at once`; `an outside pause (phone call) aborts the warm-up (signal.aborted) and never switches`; `pause() (sleep timer) aborts the warm-up`; `the switch does not enter paused (selfPausing through release)`; `sc that does not start within SC_SWITCH_LIMIT_MS (advance ≥ 6000ms) goes back to HLS, and the retry cycle skips sc without a warm-up`; `HLS fatal while warming plays the sc cold, without a warm-up, and never replays the failed HLS first`; `warming stays true after hls.js loads and after onBitrate`; `a tvAudio station with HLS first (no sc) never warms` (בדיקת שמירה); `NotAllowedError on the switch play() → paused`; `without warmUp in deps the 1.4.0 order stays (sc first)` (בדיקת שמירה). Fixture: `[{url: sc, format:'aac'}, {url: m3u8, format:'hls', audioOnly:true}]` |
 | 3 | `no cellular warning while warming`; `dataCost line hidden while warming` |
 
 ## 5. סיכונים
@@ -66,24 +66,24 @@
 | סיכון | הפחתה |
 |---|---|
 | `fetch` במצב `no-cors` לשרת השמע נחסם או נכשל בטלפון | החימום מחזיר false; נשארים ב-HLS (יקר, אבל עובד). דוח הבדיקה לא משתנה; הבעלים רואה "שמע בלבד" או לא בנגן המלא. |
-| התשובה מגיעה מהר אבל השרת עדיין לא "חם" (כותרות לפני נתונים) | שלב 0 מודד את זה לפני בנייה. המעבר עוצר את ה-HLS מיד; אם ה-sc לא מתחיל תוך 5 שניות, חוזרים ל-HLS ולא מנסים sc שוב עד הקשה. שקט מרבי: כ-5 שניות + התחלת HLS. |
+| התשובה מגיעה מהר אבל השרת עדיין לא "חם" (כותרות לפני נתונים) | שלב 0 מודד את זה לפני בנייה. המעבר עוצר את ה-HLS מיד; אם ה-sc לא מתחיל תוך 5 שניות (בפועל 6–7, כי השומר בודק כל 2 שניות), חוזרים ל-HLS ולא מנסים sc שוב עד הקשה. שקט מרבי: כ-7 שניות + התחלת HLS. |
 | שקט של כ-2 שניות, וקפיצה קדימה של כ-15–25 שניות בתוכן, בזמן המעבר | HLS מנגן כ-15–25 שניות אחרי השידור החי; sc קרוב לחי. פעם אחת בכל הפעלה. הבעלים מאשר את המספרים המתוקנים. |
-| בזבוז: HLS עד המעבר | בפועל כ-2–3MB לכל הפעלה (hls.js טוען כ-4 מקטעים מראש), לא 1MB. עדיין זול מאוד לעומת שעה ב-HLS (310–420MB). |
+| בזבוז: HLS עד המעבר | בפועל כ-2–3MB לכל הפעלה (hls.js טוען כ-4 מקטעים מראש), לא 1MB. טווח: תלוי באורך המקטע, שלא ידוע במאגר. עדיין זול מאוד לעומת שעה ב-HLS (310–420MB). |
 | שבירת כלל `generation` (צליל אחרי השהיה) | בדיקות 2 בשם. החימום מבוטל ב-`release()`. |
-| Media Session / הודעת מסך הנעילה מהבהבת במעבר | המנוע נשאר באותה תחנה ובמצב `playing`; אין שינוי מטא-דאטה. |
+| Media Session / הודעת מסך הנעילה מהבהבת במעבר | במעבר המצב עובר playing → loading → playing. Media Session מציג `loading` כ"מנגן" (`mediaSession.ts:33`). המטא-דאטה משתנה רק עם `station.id` (`:88`). במסך האפליקציה "מתחבר…" וסמל טעינה יופיעו לכמה שניות. |
 | מעבר כשהמסך נעול | מותר (אותו רכיב שכבר ניגן, הפעלה דביקה מההקשה; סבב הניסיון החוזר כבר קורא ל-`play()` ברקע). שער: בדיקה 3 של הבעלים. אם בה השמע נעצר — 1.5.1: מעבר רק כשהדף גלוי; אם החימום הסתיים כשהדף מוסתר, המעבר קורה ב-`visibilitychange` הבא ל-`visible`. |
 
 ## 6. מחוץ לתחום
 
 - שינוי ב-`scAudioUrl`, ברשימת 9 הערוצים, בלשונית.
-- שני רכיבי `<audio>` וחפיפה (crossfade): אין מעבר בלי שקט.
+- חפיפה (crossfade) ושני רכיבים שמנגנים יחד: אין מעבר בלי שקט. רכיב החימום של שיטה ב מושתק, מנגן לבד עד `playing` ומשתחרר. אם שיטה ב נבחרת, שלב 4 מעדכן ב-AGENTS את השורה "one `<audio>`".
 - שרת, proxy.
 
 ## 7. בדיקה לבעלים (בטלפון)
 
-0. לפני הכול (1.4.1): לא להאזין 5 דקות. לפתוח `#/check`, להריץ "טלוויזיה כשמע", להעתיק ולשלוח את הדוח.
+0. לפני הכול (1.4.1): לא להאזין 15 דקות. לפתוח `#/check`, להריץ "טלוויזיה כשמע" ב-Wi-Fi, להעתיק ולשלוח את הדוח. הריצה ארוכה יותר: עד כדקה לכל ערוץ שמע בלבד (כ-5 דקות נוספות).
 1. לא להאזין לקשת 12 חמש דקות. ללחוץ עליו ב"כשמע". לרשום כמה שניות עד שיש קול.
-2. לפתוח את הנגן המלא. לחכות 15 שניות. לרשום: היה שקט קצר? כמה שניות? האם כתוב "שמע בלבד"?
+2. לפתוח את הנגן המלא. לחכות 15 שניות. לרשום: היה שקט קצר? כמה שניות? הופיע לרגע "מתחבר…"? האם כתוב "שמע בלבד"?
 3. לא להאזין לערוץ 13 חמש דקות. ללחוץ עליו ולנעול את המסך מיד. אחרי דקה: האם יש קול? לפתוח את המסך ואת הנגן המלא: האם כתוב "שמע בלבד"?
 4. להשהות 2 דקות. להמשיך. לרשום כמה שניות עד שיש קול.
 
@@ -92,4 +92,4 @@
 | שער | סוכן · מודל | תוצאה |
 |---|---|---|
 | שיפור | `general-purpose` לקריאה בלבד · opus | 6 חובה + 1 כדאי, כולם נכנסו: שלב 0 למדידה בטלפון ושער לפני המנוע (החימום לא מוכח; דוח 1.4.0 רומז שלא), מעבר דרך `connect()` עם `streamIndex` מוגדר וביטול במקום אחד, מעבר גם ב-`loading` ומגבלת 5 שניות ל-sc, `warming` ב-`AudioInfo` ולא ב-`AudioPath`, מספרים מתוקנים (2–3MB, קפיצה 15–25 שניות), כלל מעבר כשהמסך נעול ורשימת בדיקה מדויקת, בדיקות עם ה-fakes הקיימים. |
-| QA | — | ממתין |
+| QA | `general-purpose` לקריאה בלבד · opus | 44 טענות נבדקו, 9 נכשלו. 3 חוסמים, כולם תוקנו: שער מדיד לשלב 0 (ריצה תקפה רק אם פגשה שרת קר; ספים מספריים לשיטה א / ב), שלב 1 מתאר עכשיו את שיטה ב, וכלל אחד אחרי כשל sc. תיקונים: כשל ב-HLS המוסט מנסה sc קר, `warming` נשמר אחרי ה-await, תיאור נכון של Media Session, פורמט שורה עם `outcomeField`, בדיקות קיימות שמשתנות, קבצי 1.4.1, סדר `probeHeaders` אחרון, "מתחבר…" ברשימת הבעלים, זמן הריצה. פסיקה: עובר אחרי תיקונים. |
