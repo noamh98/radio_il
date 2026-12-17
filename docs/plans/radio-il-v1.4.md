@@ -1,4 +1,4 @@
-# תוכנית מימוש — radio_il 1.4.0: לשונית "טלוויזיה כשמע" עם קול בלבד
+# תוכנית מימוש — radio_il 1.4.0: לשונית "טלוויזיה כשמע" עם שמע בלבד
 
 מצב: טיוטה, גרסה 2 (אחרי בקשות הבעלים 17.12.2026). גרסה חיה: 1.3.1.
 שער התוכנית (כלל הבעלים): סוכן שיפור (opus) ואחריו סוכן QA (opus), לפני שהבעלים רואה אותה.
@@ -6,7 +6,7 @@
 ## 1. הבעיה ובקשות הבעלים
 
 1. "טלוויזיה כשמע" מוריד את כל השידור, תמונה וקול יחד. דוח הטלפון (1.3.0, 39/39): `audio=muxed` בכל הערוצים.
-   הצריכה ברמה הנמוכה ביותר: 206–562MB לשעה. קול בלבד היה עולה כ-30–60MB לשעה.
+   הצריכה ברמה הנמוכה ביותר: 206–562MB לשעה. שמע בלבד היה עולה כ-30–60MB לשעה.
 2. בקשות הבעלים (17.12.2026):
    - ב"טלוויזיה כשמע" יהיו רק 9 ערוצים: כאן 11, קשת 12, רשת 13, עכשיו 14, i24NEWS עברית, ערוץ הכנסת,
      ערוץ 16, ערוץ 10 כלכלה, הידברות.
@@ -18,7 +18,7 @@
 
 שני סוכני חשיבה (opus), כל אחד לבד, מצאו בקוד של yt-dlp (`extractor/redge.py`) שמקור השידור של Redge
 (`r.il.cdn-redge.media`) מגיש את אותו `.livx` בכמה דרכים. מחליפים רק את המקטע הראשון בנתיב:
-`livehls` (HLS), `livedash` (DASH), `livess` (Smooth), `sc` (קול בלבד, כמו רדיו).
+`livehls` (HLS), `livedash` (DASH), `livess` (Smooth), `sc` (שמע בלבד, כמו רדיו).
 
 | כתובת שהבעלים פתח ב-Chrome | תוצאה |
 |---|---|
@@ -33,7 +33,7 @@
 
 1. **רשימה קבועה.** `TV_AUDIO_IDS` (9 מזהים, בסדר הזה: `kan-11`, `keshet-12`, `reshet-13`, `now-14`, `i24-he`, `knesset`, `channel-16`, `economy-10`, `hidabroot`) ב-`src/data/index.ts`. רק הערוצים האלה נגזרים ל-`<tv-id>-audio`.
    המזהים של 9 הערוצים לא משתנים. מועדף של ערוץ שיוצא (מהרשימה, או בערבית) נמחק בשקט (`parsePrefs` מסנן מזהים לא מוכרים): זו בחירת הבעלים.
-2. **קול בלבד.** לכל ערוץ ברשימה שיש לו זרם `https://r.il.cdn-redge.media/livehls/oil/<path>/live.livx/playlist.m3u8`,
+2. **שמע בלבד.** לכל ערוץ ברשימה שיש לו זרם `https://r.il.cdn-redge.media/livehls/oil/<path>/live.livx/playlist.m3u8`,
    הזרם הראשון הוא `https://r.il.cdn-redge.media/sc/oil/<path>/live.livx`, כזרם קול רגיל ב-`<audio src>` (כמו תחנת רדיו).
    אם הוא נכשל, המנוע עובר לזרם הבא: ה-HLS של היום.
    - כיסוי: 6 מתוך 9 — קשת 12, רשת 13 (Redge הוא הזרם השני שם), עכשיו 14 (`ch14`), ערוץ הכנסת, ערוץ 16,
@@ -63,7 +63,7 @@
 | 1 | נתונים: רשימה, גזירה, ערבית | `TV_AUDIO_IDS` (9). `src/data/scAudio.ts` · `scAudioUrl(url)` טהורה: מחזירה כתובת `sc` או `null` (רק `r.il.cdn-redge.media`, רק `https`, רק הצורה המדויקת). `toTvAudio` מוסיף את זרם ה-sc ראשון (`format: 'aac'`, בלי `audioOnly`), ואחריו הזרמים של הערוץ עם `audioOnly`. מחיקת `a-shams` מ-`stations.json` ו-`makan-33` מ-`tv.json`. הקבוצה `arabic` יוצאת מהסכמה, מ-`radioGroupOrder` ומ-`groupLabels`. גם `tvAudio` יוצאת מ-`radioGroupOrder`. `groupLabels.tvAudio = 'טלוויזיה כשמע'`. ייצוא `tvAudioStations` | `src/data/index.ts`, `src/data/scAudio.ts` + בדיקה, `src/data/stations.json`, `src/data/tv.json`, `src/data/stations.schema.ts`, `src/data/stations.schema.test.ts`, `src/diagnostics/sets.test.ts` (ציפיות חדשות: tv-audio = 9 ערוצים; זרם sc אם יש, ואחריו בדיוק הזרמים של הערוץ), `src/state/sections.test.ts` ו-`src/state/sections.ts` (אין קבוצה מקופלת כברירת מחדל: `collapsedByDefault = []`; הקיפול הידני נשאר) |
 | 2 | לשונית ודף | לפי סעיף 3.3. `Home.tsx`: קבוצות וחיפוש מ-`broadcastRadioStations`. קיצורי ה-manifest לא משתנים. `check-pwa.cjs`: במצב לא מקוון עוברים ל-`#/tvaudio`, ה-h1 "טלוויזיה כשמע", והודעת אין רשת פעם אחת | `src/components/Tabs.tsx` + `tabs.test.ts`, `src/App.tsx`, `src/pages/TvAudio.tsx` (חדש), `src/components/RestoredMiniPlayer.tsx` (חדש), `src/pages/Home.tsx`, `scripts/check-pwa.cjs` |
 | 3 | דוח הבדיקה | פונקציה טהורה `probePathFor(stream, mode)`. במצב `audio-lowest`, זרם שאינו HLS נבדק בנגן `<audio>` של הדפדפן: בלי קריאת master ובלי hls.js. הוא מדווח `native=…`, `hlsjs=null`, `audio=sc bitrate=unknown`. `AudioProbe.path` מקבל ערך `'sc'`. תיקון: רמה בלי codecs מדווחת `unknown`, לא `audio-only` | `src/diagnostics/probe.ts`, `src/diagnostics/summary.ts` + בדיקות |
-| 4 | "קול בלבד" בנגן המלא | מנוע: לזרם שאינו HLS בתחנה מקבוצת `tvAudio`, `connect` קובע `setAudioInfo({ path: 'direct', bitrate: null })` (שורה אחת, בלי await חדש; ה-HLS של הגיבוי מחליף אותו כרגיל). `AudioPath` מקבל `'direct'`. `NowPlaying`: כש-`path==='direct'` מוצג "קול בלבד" בלי מספר. `shouldWarnCellular` מחזיר false כש-`path==='direct'`. מוצג "שמע בלבד" (לא "קול בלבד"). `sameTab` ב-`neighbors.ts`; `NowPlaying` ו-`browser.ts` קוראים ל-`neighbor(sameTab(orderStations(radioStations, favorites), station), station, step)`. החץ "חזרה" ב-`NowPlaying` לפי הקבוצה | `src/player/engine.ts` + `engine.test.ts`, `src/player/audioRendition.ts` (הטיפוס בלבד), `src/player/dataCost.ts` + בדיקה, `src/pages/NowPlaying.tsx`, `src/player/neighbors.ts` + `neighbors.test.ts`, `src/player/browser.ts` |
+| 4 | "שמע בלבד" בנגן המלא | מנוע: לזרם שאינו HLS בתחנה מקבוצת `tvAudio`, `connect` קובע `setAudioInfo({ path: 'direct', bitrate: null })` (שורה אחת, בלי await חדש; ה-HLS של הגיבוי מחליף אותו כרגיל). `AudioPath` מקבל `'direct'`. `NowPlaying`: כש-`path==='direct'` מוצג "שמע בלבד" בלי מספר. `shouldWarnCellular` מחזיר false כש-`path==='direct'`. `sameTab` ב-`neighbors.ts`; `NowPlaying` ו-`browser.ts` קוראים ל-`neighbor(sameTab(orderStations(radioStations, favorites), station), station, step)`. החץ "חזרה" ב-`NowPlaying` לפי הקבוצה | `src/player/engine.ts` + `engine.test.ts`, `src/player/audioRendition.ts` (הטיפוס בלבד), `src/player/dataCost.ts` + בדיקה, `src/pages/NowPlaying.tsx`, `src/player/neighbors.ts` + `neighbors.test.ts`, `src/player/browser.ts` |
 | 5 | שחרור 1.4.0 | גרסה, מסמכים, סקירה סופית (opus), דחיפה ל-`main` | `package.json`, `package-lock.json`, AGENTS.md (Data: `toTvAudio` רק ל-`TV_AUDIO_IDS`, sc ראשון; Routing: `#/tvaudio`), `ARCHITECTURE.md:8, :38`, `docs/MAP.md:8` (ערוץ חדש נכנס לכשמע רק דרך `TV_AUDIO_IDS`), `.claude/skills/radio-il-streams/SKILL.md:13`, HANDOFF, README |
 
 שלב 2 ושלב 3 תלויים ברשימה של שלב 1. לכן: גל א: 1. גל ב (במקביל): 2, 3, 4 (קבצים נפרדים). גל ג: 5.
