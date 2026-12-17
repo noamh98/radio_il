@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { broadcastRadioStations, radioStations, tvChannels } from '../data'
+import { broadcastRadioStations, radioStations, TV_AUDIO_IDS, tvChannels } from '../data'
+import { scAudioUrl } from '../data/scAudio'
 import type { Station } from '../data/stations.schema'
 import { checkSetLabels, checkSets, probeModeOf, targetsFor } from './sets'
 
@@ -31,11 +32,18 @@ describe('check sets', () => {
   it('only tv-audio plays the engine way', () => {
     expect(probeModeOf).toEqual({ radio: 'video', tv: 'video', 'tv-audio': 'audio-lowest' })
   })
-  it('on the real lists: the sets do not overlap in stations, and tv and tv-audio cover the same urls', () => {
+  it('on the real lists: tv-audio is the 9 chosen channels, the sc stream if any, then exactly the channel streams', () => {
     const urls = (set: (typeof checkSets)[number]) => targetsFor(set, radioStations, tvChannels).map((t) => t.stream.url)
     expect(urls('radio')).toEqual(broadcastRadioStations.flatMap((s) => s.streams.map((x) => x.url)))
-    expect(urls('tv-audio')).toEqual(urls('tv'))
     expect(urls('tv')).toHaveLength(tvChannels.flatMap((c) => c.streams).length)
-    expect(targetsFor('tv-audio', radioStations, tvChannels).every((t) => t.stream.audioOnly)).toBe(true)
+    const expected = TV_AUDIO_IDS.flatMap((id) => {
+      const channel = tvChannels.find((c) => c.id === id)!
+      const sc = channel.streams.map((s) => scAudioUrl(s.url)).find((u) => u !== null)
+      return [...(sc ? [sc] : []), ...channel.streams.map((s) => s.url)]
+    })
+    const audio = targetsFor('tv-audio', radioStations, tvChannels)
+    expect(audio.map((t) => t.stream.url)).toEqual(expected)
+    expect(new Set(audio.map((t) => t.station.id)).size).toBe(9)
+    expect(audio.every((t) => (t.stream.format === 'hls') === Boolean(t.stream.audioOnly))).toBe(true)
   })
 })

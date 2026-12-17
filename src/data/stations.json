@@ -36,6 +36,5 @@
   {"id": "radios-100-oldies", "name": "רדיוס 100% אולדיז", "short": "אולד", "color": "#FFF7ED", "group": "music", "streams": [{"url": "https://gb25.streamgates.net/radios-audio/100Oldies/icecast.audio", "format": "aac"}]},
   {"id": "radios-100-80s", "name": "רדיוס 100% שנות ה-80", "short": "80s", "color": "#CFFAFE", "group": "music", "streams": [{"url": "https://gb25.streamgates.net/radios-audio/10080s/icecast.audio", "format": "aac"}]},
   {"id": "radios-100-90s", "name": "רדיוס 100% שנות ה-90", "short": "90s", "color": "#ECFDF5", "group": "music", "streams": [{"url": "https://gb25.streamgates.net/radios-audio/10090s/icecast.audio", "format": "aac"}]},
-  {"id": "radios-100-rock", "name": "רדיוס 100% רוק", "short": "רוק", "color": "#FAE8FF", "group": "music", "streams": [{"url": "https://gb25.streamgates.net/radios-audio/100Rock/icecast.audio", "format": "aac"}, {"url": "https://gb25.streamgates.net/radios-audio/100Rock/playlist.m3u8", "format": "hls"}]},
-  {"id": "a-shams", "name": "א-שמס", "short": "א-שמס", "color": "#FCE7F3", "group": "arabic", "streams": [{"url": "https://cdna.streamgates.net/Ashams/Live/icecast.audio", "format": "aac"}]}
+  {"id": "radios-100-rock", "name": "רדיוס 100% רוק", "short": "רוק", "color": "#FAE8FF", "group": "music", "streams": [{"url": "https://gb25.streamgates.net/radios-audio/100Rock/icecast.audio", "format": "aac"}, {"url": "https://gb25.streamgates.net/radios-audio/100Rock/playlist.m3u8", "format": "hls"}]}
 ]

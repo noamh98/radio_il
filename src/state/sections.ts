@@ -12,7 +12,7 @@ export function toSections<K extends string, T>(
 }
 
 /** Groups that start closed. The count in the header stays visible. */
-export const collapsedByDefault: readonly string[] = ['tvAudio']
+export const collapsedByDefault: readonly string[] = []
 
 /** A non-empty search opens every group. Otherwise the user's choice wins, then the default. */
 export function isSectionOpen(key: string, searching: boolean, toggled: ReadonlySet<string>): boolean {
