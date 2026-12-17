@@ -136,16 +136,20 @@ describe('probePathFor', () => {
       expect(r).toMatchObject({ warm: { fetch: { ok: true }, again: { ok: true } }, native: { ok: true } })
     })
 
-    it('a signal aborted during the warm-up returns cancelled', async () => {
+    it('a signal aborted during the warm-up returns cancelled and plays nothing', async () => {
       const ctl = new AbortController()
-      setup({
+      const modes: (string | undefined)[] = []
+      const { log } = setup({
         fetchImpl: (_u, init) =>
           new Promise((_res, rej) => {
+            modes.push(init?.mode)
             init?.signal?.addEventListener('abort', () => rej(new DOMException('x', 'AbortError')))
             queueMicrotask(() => ctl.abort())
           }),
       })
       expect(await run(ctl.signal)).toEqual({ cancelled: true })
+      expect(modes).toEqual(['no-cors']) // stopped in the warm-up, the first step
+      expect(log).not.toContain('audio')
     })
 
     it('a failed warm-up is reported and the native probe still runs', async () => {
