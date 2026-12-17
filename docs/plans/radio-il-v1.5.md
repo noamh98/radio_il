@@ -124,6 +124,12 @@
    בבדיקות של שלב 2 נוספות: `only stations in WARM_SWITCH_IDS warm and switch`; `reshet-13 and economy-10 keep sc first, cold` (בדיקת שמירה).
 5. **שלבים:** שלב 2 (מנוע + `WARM_SWITCH_IDS` + `browser.ts` מחבר את `warmUp`), שלב 3 (נגן מלא), שלב 4 (שחרור 1.5.0, סקירה סופית opus).
    גלים: א: 2. ב: 3. ג: 4. קבצים נוספים לשלב 2: `src/data/index.ts` (הקבוע בלבד) + בדיקה ב-`src/data/stations.schema.test.ts`.
+7. **בקשת הבעלים (17.12.2026): "בדיקת שידורים" בסוף כל מסך.** היום הקישור קיים רק בדף הרדיו (`Home.tsx:153-157`).
+   קומפוננטה `src/components/CheckLink.tsx` (הקישור + `VersionTag`) בסוף `Home`, `Tv` ו-`TvAudio`. הקישור פותח את הקבוצה של המסך:
+   `#/check?set=radio`, `#/check?set=tv`, `#/check?set=tv-audio`. `App.tsx` מזהה `#/check` גם עם `?set=`. `Diagnostics.tsx` קורא את
+   `set` מהכתובת כערך התחלתי (ערך לא מוכר → `radio`). פונקציה טהורה `setFromHash(hash)` + בדיקה. שלב חדש **2א**, בגל א במקביל לשלב 2
+   (קבצים נפרדים: `CheckLink.tsx`, `Home.tsx`, `Tv.tsx`, `TvAudio.tsx`, `App.tsx`, `Diagnostics.tsx`, `src/diagnostics/sets.ts` + בדיקה).
+   צילומים 360/390 של סוף שלושת המסכים.
 6. **ערוץ 10 כלכלה:** בדוח 1.4.1 `native=FAIL(AbortError)` פעמיים; ב-1.4.0 ניגן אחרי 10.7 שניות. לא משנים עכשיו; הבעלים מדווח אם הוא לא מנגן.
 
 | שער (גרסה 2) | סוכן · מודל | תוצאה |
