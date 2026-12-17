@@ -32,6 +32,8 @@
 
 1. **מעבר שקט רק ב-4 ערוצים** (אחרי שלב 0): קשת 12, עכשיו 14, ערוץ הכנסת, ערוץ 16. רשת 13 וערוץ 10 כלכלה: בלי שינוי מ-1.4.0.
 2. **"בדיקת שידורים" בסוף כל מסך.** היום הקישור קיים רק בדף הרדיו (`Home.tsx:153-157`).
+3. **בדיקה מקיפה עם קובץ md.** בדף הבדיקה: כפתור שמריץ את כל הקבוצות (רדיו, טלוויזיה, טלוויזיה כשמע) ברצף, ובסוף מוריד קובץ Markdown לשליחה.
+4. **שמירת העדפות:** להשאיר כמו שזה (בחירה 3). אין גיבוי ואין סנכרון.
 
 ## 3. הרעיון
 
@@ -61,9 +63,19 @@
 8. **"עובר לשמע בלבד…".** `AudioInfo` (ב-engine.ts) מקבל `warming?: boolean`; ההשוואה ב-`setAudioInfo` כוללת אותו. נקבע רק כ-`true` ונשמט
    אחרת (בדיקות `toEqual` קיימות נשארות תקפות). ה-`setAudioInfo` ב-`engine.ts:221` שומר את `warming`. `AudioPath` לא משתנה.
 
-**ב. בדיקת שידורים בכל מסך.** קומפוננטה `src/components/CheckLink.tsx` (הקישור + `VersionTag`) בסוף `Home`, `Tv` ו-`TvAudio`. הקישור פותח את
-הקבוצה של המסך: `#/check?set=radio`, `#/check?set=tv`, `#/check?set=tv-audio`. `App.tsx` מזהה `#/check` גם עם `?set=`. `Diagnostics.tsx` קורא
-את `set` מהכתובת כערך התחלתי (ערך לא מוכר → `radio`). פונקציה טהורה `setFromHash(hash)` ב-`src/diagnostics/sets.ts` + בדיקה. מגע 44px, טוקנים בלבד.
+**ב. בדיקת שידורים בכל מסך רשימה.** קומפוננטה `src/components/CheckLink.tsx` (`set: CheckSet`; הקישור, ומתחתיו `VersionTag`) מחליפה את
+הקישור ואת `VersionTag` ב-`Home` (`Home.tsx:153-158`), ונוספת בסוף `Tv` ו-`TvAudio`, עם אותו מרווח תחתון (`h-4`) כדי שהנגן המוקטן לא יסתיר אותה.
+הקישורים: `#/check?set=radio`, `#/check?set=tv`, `#/check?set=tv-audio`. ב-`src/diagnostics/sets.ts` שתי פונקציות טהורות: `isCheckRoute(hash)`
+(true ל-`#/check` ול-`#/check?…`) ו-`setFromHash(hash): CheckSet` (ערך לא מוכר או חסר → `radio`). `App.tsx:19` משתמש ב-`isCheckRoute`.
+`Diagnostics.tsx:53`: `useState(() => setFromHash(location.hash))`. בחירת קבוצה בדף לא משנה את הכתובת. הנגן המלא (`#/now`) ודף הבדיקה עצמו — בלי קישור.
+מגע 44px, טוקנים בלבד.
+
+**ג. בדיקה מקיפה וקובץ md.** בדף הבדיקה כפתור "בדיקה מקיפה" (52px). הוא מריץ את שלוש הקבוצות ברצף, באותו מנגנון ובאותו כפתור "עצור"
+(ביטול עוצר הכול). לפני ההתחלה: `Alert` ענבר "הבדיקה המקיפה מורידה הרבה נתונים ונמשכת כמה דקות. עדיף Wi-Fi." (תמיד, לא רק בסלולר).
+בסוף: פונקציה טהורה `toMarkdownReport(runs, meta)` ב-`src/diagnostics/markdownReport.ts` בונה מסמך: כותרת, שורות `version`/`ua`/`date`,
+טבלת סיכום (קבוצה, מנגנים/סך הכול), ולכל קבוצה הדוח הקיים (`toReport`) בתוך בלוק קוד. ההורדה: `Blob` (`text/markdown`) + `<a download>` לקובץ
+`radio-il-check-<YYYY-MM-DD>.md`. כפתור "שליחה" נוסף רק אם `navigator.canShare({{ files }})` (שיתוף הקובץ). ריצה שבוטלה: בלי קובץ.
+ה-CSP: `blob:` כבר מותר ב-`media-src`; ההורדה היא ניווט לקישור `blob:` מקומי — לבדוק ב-`check:pwa` שאין חסימה.
 
 ## 4. שלבים
 
@@ -74,18 +86,18 @@
 | 0 | מדידה | בוצע (1.4.1) | — |
 | 1 | שיטה ב | מבוטל | — |
 | 2 | המנוע | סעיף 3א | `src/player/engine.ts` + `engine.test.ts`, `src/player/scWarmUp.ts` (ייצוא `WARM_TIMEOUT_MS` בלבד), `src/player/browser.ts`, `src/data/index.ts` (`WARM_SWITCH_IDS` בלבד) + `src/data/stations.schema.test.ts` |
-| 2א | בדיקה בכל מסך | סעיף 3ב | `src/components/CheckLink.tsx` (חדש), `src/pages/Home.tsx`, `src/pages/Tv.tsx`, `src/pages/TvAudio.tsx`, `src/App.tsx`, `src/pages/Diagnostics.tsx`, `src/diagnostics/sets.ts` + `sets.test.ts` |
+| 2א | בדיקה בכל מסך + בדיקה מקיפה | סעיפים 3ב, 3ג | `src/components/CheckLink.tsx` (חדש), `src/pages/Home.tsx`, `src/pages/Tv.tsx`, `src/pages/TvAudio.tsx`, `src/App.tsx`, `src/pages/Diagnostics.tsx`, `src/diagnostics/sets.ts` + `sets.test.ts`, `src/diagnostics/markdownReport.ts` (חדש) + בדיקה |
 | 3 | הנגן המלא | בזמן `audioInfo.warming`: שורה "עובר לשמע בלבד…" במקום שורת עלות הנתונים, ובלי הודעת סלולר. `shouldWarnCellular(..., path, warming)` | `src/player/dataCost.ts` + בדיקה, `src/pages/NowPlaying.tsx` |
 | 4 | שחרור 1.5.0 | גרסה, מסמכים (AGENTS — HLS choice: מעבר שקט רק ב-4 ערוצים; Routing: `?set=`; HANDOFF; ARCHITECTURE; radio-il-player SKILL — כלל החימום), סקירה סופית (opus), דחיפה ל-`main` | מסמכים, `package.json`, `package-lock.json` |
 
-גלים: א (במקביל, קבצים נפרדים): 2, 2א. ב: 3 (תלוי בטיפוס משלב 2). ג: 4.
+גלים: א: 2 ו-2א במקביל (בלי קבצים משותפים; HANDOFF רק בידי המתאם אחרי הגל). ב: 3 (תלוי בטיפוס משלב 2). ג: 4.
 
 ## 5. בדיקות (חייבות להיכשל על הקוד הישן, חוץ מבדיקות שמירה)
 
 | שלב | בדיקות |
 |---|---|
 | 2 | Fixture: id `keshet-12-audio`, `[{url: sc, format:'aac'}, {url: m3u8, format:'hls', audioOnly:true}]`. `a station in the list plays its HLS at once and starts a warm-up`; `the switch sets media.src to the sc url right after the warm-up resolves, without advancing timers`; `after a successful warm-up it reports path direct`; `a warm-up that ends while HLS is still loading switches at once`; `a failed warm-up keeps HLS`; `pause during the warm-up aborts it and never switches`; `an outside pause (phone call) aborts the warm-up (signal.aborted) and never switches`; `pause() (sleep timer) aborts the warm-up`; `a station change during the warm-up drops the old switch (generation)`; `the switch does not enter paused (selfPausing through release)`; `sc that does not start within SC_SWITCH_LIMIT_MS (advance ≥ 6000ms) goes back to HLS, and the retry cycle skips sc without a warm-up`; `HLS fatal while warming plays the sc cold, without a warm-up, and never replays the failed HLS first`; `warming stays true after hls.js loads and after onBitrate`; `NotAllowedError on the switch play() → paused`; `resume after pause plays HLS again and starts a second warm-up`; `only stations in WARM_SWITCH_IDS warm and switch`. בדיקות שמירה: `without warmUp in deps the 1.4.0 order stays (sc first)`; `reshet-13 and economy-10 keep sc first, cold`; `a tvAudio station with HLS first (no sc) never warms`. נתונים: `every WARM_SWITCH_IDS id is in tvAudioStations, streams[0] is not hls and streams[1] is hls` |
-| 2א | `setFromHash reads radio, tv and tv-audio`; `an unknown or missing set gives radio`; צילומים 360/390 של סוף שלושת המסכים |
+| 2א | `setFromHash reads radio, tv and tv-audio`; `setFromHash falls back to radio for a missing or unknown set`; `isCheckRoute accepts #/check with and without ?set= and rejects #/checkx`; `toMarkdownReport has the version line, a summary row per set and each set's report in a code block`; `a cancelled run produces no markdown`; צילומים 360/390 של סוף שלושת המסכים ושל דף הבדיקה עם הכפתור החדש |
 | 3 | `no cellular warning while warming` (עם `path: 'lowest-level'`, `warming: true`); `dataCost line hidden while warming` |
 
 ## 6. סיכונים
@@ -103,7 +115,7 @@
 
 ## 7. מחוץ לתחום
 
-שיטה ב (נגן נסתר), חפיפה, שרת, proxy, שינוי ברשימת 9 הערוצים או ב-`scAudioUrl`, גיבוי העדפות (נפרד, ממתין להחלטת הבעלים).
+שיטה ב (נגן נסתר), חפיפה, שרת, proxy, שינוי ברשימת 9 הערוצים או ב-`scAudioUrl`, גיבוי וסנכרון העדפות (הבעלים בחר להשאיר כמו שזה).
 
 ## 8. בדיקה לבעלים (בטלפון)
 
@@ -113,7 +125,8 @@
 3. לא להאזין לעכשיו 14 חמש דקות. ללחוץ עליו ולנעול את המסך מיד. אחרי דקה: יש קול? לפתוח את המסך ואת הנגן המלא: כתוב "שמע בלבד"?
 4. ערוץ הכנסת: לנגן, להשהות 2 דקות, להמשיך. לרשום כמה שניות עד שיש קול, והאם אחרי כ-10 שניות כתוב "שמע בלבד".
 5. לא להאזין לרשת 13 חמש דקות. ללחוץ עליו. צפוי כמו היום (שקט עד כ-10 שניות, אחר כך "שמע בלבד"). לרשום כמה שניות.
-6. בסוף כל אחד משלושת המסכים: ללחוץ "בדיקת שידורים". בדיקה שנפתחת הקבוצה של אותו מסך.
+6. בסוף כל אחד משלושת המסכים (רדיו, טלוויזיה, "כשמע") ללחוץ "בדיקת שידורים". לבדוק שנפתחת הקבוצה של אותו מסך. ללחוץ "חזרה" ולוודא שחוזרים לאותו מסך.
+7. ב-Wi-Fi: בדף הבדיקה ללחוץ "בדיקה מקיפה". לחכות לסוף. לבדוק שירד קובץ `radio-il-check-….md`. לשלוח אותו.
 
 ## 9. שערי התוכנית
 
@@ -121,4 +134,5 @@
 |---|---|---|
 | גרסה 1: שיפור, QA | opus, opus | בוצעו (ראו היסטוריית git של הקובץ). |
 | גרסה 2: שיפור | `general-purpose` לקריאה בלבד · opus | 5 חובה + 2 כדאי, כולם נכנסו: מעבר בהמשך ישיר של החימום (כמו שנמדד), הזרקת הרשימה למנוע ו-`stream` שמנגן בפועל, מספרים מדוח 1.4.1, רשימת בעלים מעודכנת (כולל רשת 13), ניקוי סתירות מגרסה 1, השהיה/המשך/ניסיון חוזר, fixture ובדיקות שמירה. |
-| גרסה 2: QA | — | ממתין |
+| גרסה 2: תוספת שיפור (סעיף 3ב) | opus | נכנס: `isCheckRoute` (בלעדיו `#/check?set=` פותח את הרדיו), `setFromHash` כערך התחלתי, `CheckLink` מחליף את הקישור הקיים, מרווח מתחת לנגן הקטן, בדיקת חזרה ברשימת הבעלים. |
+| גרסה 2: QA | — | ממתין (כולל סעיף 3ג, הבדיקה המקיפה, שנוסף אחרי סוכן השיפור) |
