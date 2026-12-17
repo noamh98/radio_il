@@ -1,11 +1,10 @@
-import { radioStations } from '../data'
 import { PlayerEngine, type HlsLike, type HlsOptions, type MediaLike } from './engine'
 import { resolveAudioRendition } from './audioRendition'
 import { capToCheapestLevel, lowestLevelConfig, watchBitrate } from './lowestLevel'
 import { createAudioOnlyBufferController } from './audioOnlyBuffer'
 import { attachMediaSession } from './mediaSession'
-import { neighbor } from './neighbors'
-import { orderStations, prefsStore } from '../state/prefs'
+import { neighbor, tabListFor } from './neighbors'
+import { prefsStore } from '../state/prefs'
 
 async function createHls({ lowestLevel }: HlsOptions): Promise<HlsLike | null> {
   const { default: Hls } = await import('hls.js')
@@ -48,9 +47,8 @@ export function createBrowserEngine(): PlayerEngine {
     MediaMetadata: window.MediaMetadata,
     neighbor: (step) => {
       const current = engine.getSnapshot().station
-      // Same order as the player screen: favorites first.
-      const list = orderStations(radioStations, prefsStore.getSnapshot().favorites)
-      return current ? neighbor(list, current, step) : null
+      // Same list as the player screen: favorites first for radio, page order for TV audio.
+      return current ? neighbor(tabListFor(current, prefsStore.getSnapshot().favorites), current, step) : null
     },
   })
   // Remember the last station also when it changes from the lock screen.

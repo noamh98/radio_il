@@ -1,5 +1,6 @@
 import type { Station } from '../data/stations.schema'
 import type { PlayerState } from './engine'
+import type { AudioPath } from './audioRendition'
 
 /** Megabytes per hour at a bitrate, rounded to 10. Null when the bitrate is not known. */
 export function mbPerHourRounded(bitrate: number | null | undefined): number | null {
@@ -23,8 +24,9 @@ export function shouldWarnCellular(
   station: Pick<Station, 'group'> | null,
   state: PlayerState,
   metered: boolean,
+  path?: AudioPath | null,
 ): boolean {
-  return station?.group === 'tvAudio' && isLoadingData(state) && metered
+  return path !== 'direct' && station?.group === 'tvAudio' && isLoadingData(state) && metered
 }
 
 /** The data-cost line is for the sound of a TV channel only, while data flows. */

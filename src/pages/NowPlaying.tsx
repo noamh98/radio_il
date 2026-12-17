@@ -9,10 +9,10 @@ import { StarButton } from '../components/StarButton'
 import { StationBadge } from '../components/StationBadge'
 import { StatusChip } from '../components/StatusChip'
 import { mbPerHourRounded, shouldWarnCellular, showsDataCost } from '../player/dataCost'
-import { neighbor } from '../player/neighbors'
+import { neighbor, tabListFor } from '../player/neighbors'
 import { useMeteredConnection } from '../player/useMeteredConnection'
 import { getEngine, useAudioInfo, usePlayer } from '../player/usePlayer'
-import { lastStationFor, orderStations, prefsStore, usePrefs } from '../state/prefs'
+import { lastStationFor, prefsStore, usePrefs } from '../state/prefs'
 
 export default function NowPlaying() {
   const { state: engineState, station: engineStation } = usePlayer()
@@ -42,12 +42,12 @@ export default function NowPlaying() {
 
   const engine = getEngine()
   const dataCost = showsDataCost(station, state) ? mbPerHourRounded(audioInfo?.bitrate) : null
-  const go = (step: 1 | -1) => engine.play(neighbor(orderStations(radioStations, favorites), station, step))
+  const go = (step: 1 | -1) => engine.play(neighbor(tabListFor(station, favorites), station, step))
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
       <header className="flex items-center justify-between p-4">
-        <a href="#/" aria-label="חזרה לרשימת התחנות" className="flex size-11 items-center justify-center rounded-xl bg-surface">
+        <a href={station.group === 'tvAudio' ? '#/tvaudio' : '#/'} aria-label="חזרה לרשימת התחנות" className="flex size-11 items-center justify-center rounded-xl bg-surface">
           <ChevronDownIcon />
         </a>
         <span className="text-sm text-muted">{engineStation ? 'מתנגן עכשיו' : 'התחנה האחרונה'}</span>
@@ -69,6 +69,7 @@ export default function NowPlaying() {
             {audioInfo?.path === 'audio-rendition' && ' · שמע בלבד'}
           </p>
         )}
+        {audioInfo?.path === 'direct' && <p className="text-center text-sm text-muted">שמע בלבד</p>}
       </main>
 
       <footer className="flex flex-col gap-5 px-6 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
@@ -86,7 +87,7 @@ export default function NowPlaying() {
 
         <SleepTimerButton />
 
-        {shouldWarnCellular(station, state, metered) && (
+        {shouldWarnCellular(station, state, metered, audioInfo?.path) && (
           <Alert>אתה ברשת סלולרית. שמע של ערוץ טלוויזיה צורך הרבה נתונים.</Alert>
         )}
         {state === 'reconnecting' && <Alert>החיבור נקטע. מנסה להתחבר שוב.</Alert>}

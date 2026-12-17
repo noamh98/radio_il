@@ -196,6 +196,8 @@ export class PlayerEngine {
     const audioOnly = stream.audioOnly === true
     // Audio of a TV channel always prefers hls.js: only hls.js can be told to skip the HD picture.
     let useNative = stream.format !== 'hls' || (nativeHls && !audioOnly)
+    // A plain audio stream of a TV channel carries no picture: say so. Before any await.
+    if (stream.format !== 'hls' && station.group === 'tvAudio') this.setAudioInfo({ path: 'direct', bitrate: null })
     if (!useNative) {
       // The master playlist is read while hls.js loads, so the step adds no wait of its own.
       const [hls, rendition] = await Promise.all([

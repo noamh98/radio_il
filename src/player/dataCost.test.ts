@@ -43,6 +43,14 @@ describe('shouldWarnCellular', () => {
   })
 })
 
+describe('direct path', () => {
+  it('no cellular warning on the direct path', () => {
+    expect(shouldWarnCellular({ group: 'tvAudio' }, 'playing', true, 'direct')).toBe(false)
+    expect(shouldWarnCellular({ group: 'tvAudio' }, 'playing', true, 'lowest-level')).toBe(true)
+    expect(shouldWarnCellular({ group: 'tvAudio' }, 'playing', true, null)).toBe(true)
+  })
+})
+
 describe('showsDataCost', () => {
   it('is for the sound of a TV channel only, while data flows', () => {
     expect(showsDataCost({ group: 'tvAudio' }, 'playing')).toBe(true)

@@ -7,7 +7,7 @@ export type AudioRendition = {
 }
 
 /** How the sound of a TV channel is loaded. */
-export type AudioPath = 'audio-rendition' | 'lowest-level'
+export type AudioPath = 'audio-rendition' | 'lowest-level' | 'direct'
 
 export const RENDITION_FETCH_TIMEOUT_MS = 5000
 /** A master playlist is a few kilobytes. Anything bigger is not one. */

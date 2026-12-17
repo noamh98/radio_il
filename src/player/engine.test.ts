@@ -496,6 +496,30 @@ describe('engine tv audio (audioOnly hls)', () => {
   })
 })
 
+describe('engine tv audio: direct path', () => {
+  const plainThenHls: Station = {
+    id: 'd', name: 'D', short: 'D', color: '#FFFFFF', group: 'tvAudio',
+    streams: [
+      { url: 'https://tv.example/sc.mp3', format: 'mp3', audioOnly: true },
+      { url: 'https://tv.example/playlist.m3u8', format: 'hls', audioOnly: true },
+    ],
+  }
+  it('engine reports path direct for a non-HLS stream of a tvAudio station and clears it when the HLS fallback starts', async () => {
+    engine.play(plainThenHls)
+    expect(engine.getAudioInfo()).toEqual({ path: 'direct', bitrate: null })
+    await flush()
+    media.emit('error')
+    await flush()
+    expect(hlsInstances).toHaveLength(1)
+    expect(engine.getAudioInfo()?.path).toBe('lowest-level')
+  })
+  it('a plain radio stream has no audio info', async () => {
+    engine.play(twoStreams)
+    await flush()
+    expect(engine.getAudioInfo()).toBeNull()
+  })
+})
+
 describe('engine tv audio: separate audio track', () => {
   const MASTER = 'https://tv.example/playlist.m3u8'
   const AUDIO = 'https://tv.example/audio/aac.m3u8'
