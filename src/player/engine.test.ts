@@ -17,6 +17,7 @@ class FakeMedia extends EventTarget implements MediaLike {
   src = ''
   currentTime = 0
   nativeHls = false
+  ended = false
   playCalls = 0
   playResult: () => Promise<void> = () => Promise.resolve()
   play() {
@@ -335,6 +336,19 @@ describe('engine pause', () => {
     await vi.advanceTimersByTimeAsync(30000)
     expect(engine.getSnapshot().state).toBe('paused')
     expect(media.playCalls).toBe(1)
+  })
+
+  it('a stream that ends (pause comes before ended) moves to the next stream, not to paused', async () => {
+    engine.play(twoStreams)
+    await flush()
+    media.emit('playing')
+    media.ended = true // the browser sets ended, then fires pause, then ended
+    media.emit('pause')
+    media.emit('ended')
+    media.ended = false
+    await flush()
+    expect(engine.getSnapshot().state).not.toBe('paused')
+    expect(media.src).toBe('https://two.example/live.mp3')
   })
 
   it('toggle switches between playing and paused', async () => {

@@ -26,6 +26,8 @@ export interface MediaLike extends EventTarget {
   load(): void
   removeAttribute(name: string): void
   canPlayType(type: string): string
+  /** True once the stream has ended. The browser fires `pause` before `ended`. */
+  readonly ended: boolean
 }
 
 /** The part of hls.js the engine uses. */
@@ -279,6 +281,8 @@ export class PlayerEngine {
   /** A phone call or another app took the audio. Do not fight it with a reconnect. */
   private onOutsidePause(): void {
     if (this.selfPausing) return
+    // A stream that ended also fires `pause` first: leave it to the `ended` handler, which moves on.
+    if (this.deps.media.ended) return
     const { state } = this.snapshot
     if (state !== 'playing' && state !== 'loading' && state !== 'reconnecting') return
     this.generation += 1
