@@ -27,6 +27,9 @@ Task → the files to read and change. Paths only; read the symbol, not the whol
 | Recently played row | `recent` in `src/state/prefs.ts`, `src/pages/Home.tsx` |
 | Home-screen shortcuts | `vite.config.ts` (`manifest.shortcuts`) |
 | Stream checks (`#/check`) | `src/pages/Diagnostics.tsx`, `src/diagnostics/{sets,probe,summary}.ts` |
+| "בדיקת שידורים" link at the end of each list screen | `src/components/CheckLink.tsx` (`Home.tsx`, `Tv.tsx`, `TvAudio.tsx`); `isCheckRoute`, `setFromHash`, `backHrefFor` in `src/diagnostics/sets.ts` |
+| Full check and the Markdown file | `src/diagnostics/markdownReport.ts` (+ test), `runSet` in `src/pages/Diagnostics.tsx` |
+| Silent switch to `sc` (4 channels) | `src/player/scWarmUp.ts`, `engine.ts` (`warmUp`, `warmSwitch`), `browser.ts`, `WARM_SWITCH_IDS` in `src/data/index.ts` |
 | Colours, fonts, focus | `src/index.css` (`@theme` tokens; Heebo from `@fontsource-variable/heebo`) |
 | Icons | `src/components/icons.tsx` (inline SVG; `BackIcon` points right) |
 | Error / warning box | `src/components/Alert.tsx` (amber, inline) |

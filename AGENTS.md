@@ -46,7 +46,7 @@ Pages. The `github-pages` environment allows `main` only. The site is public; th
   stalls and load timeouts. A `generation` counter drops events from an old connection — any new async
   step must check it. Pause closes the connection after 60 s; resume always reconnects (live edge).
   All browser objects are injected (`EngineDeps`), so tests use fakes; `browser.ts` builds the real one.
-- **HLS choice**: a plain `sc` stream (not HLS) plays in `<audio>` directly: path `direct`, `NowPlaying` shows "שמע בלבד", no data-cost line and no cellular notice. If it fails, the engine falls to the channel's HLS. Radio HLS is native-first. `audioOnly` HLS always uses hls.js. The engine first reads
+- **HLS choice**: a plain `sc` stream (not HLS) plays in `<audio>` directly: path `direct`, `NowPlaying` shows "שמע בלבד", no data-cost line and no cellular notice. If it fails, the engine falls to the channel's HLS. **Silent switch (1.5.0, 4 channels):** for `WARM_SWITCH_IDS` (`keshet-12-audio`, `now-14-audio`, `knesset-audio`, `channel-16-audio`) the engine plays the HLS twin at once, warms the `sc` server (`scWarmUp.ts`, `fetch` no-cors, `WARM_TIMEOUT_MS` 20 s) and switches to `sc` in the direct continuation of the warm-up `await` (no timer). A cold `sc` takes about 10 s to start; a warm one under 0.5 s. `NowPlaying` shows "עובר לשמע בלבד…" meanwhile (`AudioInfo.warming`, no cellular notice). After the switch the watchdog uses `SC_SWITCH_LIMIT_MS` (5 s); a failed HLS goes cold `sc` (`coldSc`); a failed `sc` sets `scFailed`. Other channels keep the 1.4.0 order (cold `sc` first). Radio HLS is native-first. `audioOnly` HLS always uses hls.js. The engine first reads
   the master playlist (`audioRendition.ts`, 5 s limit, same `generation` rule): a separate audio track
   (`#EXT-X-MEDIA:TYPE=AUDIO` with a URI) is played alone, so no picture is downloaded; otherwise, or on
   any failure of that step, the stream is capped to the cheapest level (`lowestLevel.ts`). Both are shared
@@ -69,10 +69,12 @@ Pages. The `github-pages` environment allows `main` only. The site is public; th
 - **Fonts and CI**: Heebo is self-hosted (`@fontsource-variable/heebo`, precached, no Google Fonts, no
   external font request). `deploy.yml` has `paths-ignore` for `docs/**`, `**/*.md`, `.claude/**`: a docs-only
   push does not publish. The manifest has two shortcuts (last station, TV).
-- **Routing**: hash routes in `App.tsx` — `#/` radio, `#/now` full player, `#/tv`, `#/tvaudio` (third tab "טלוויזיה כשמע", `TvAudio.tsx`), `#/check`. Prev/next stay inside the tab (`tabListFor` in `neighbors.ts`).
+- **Routing**: hash routes in `App.tsx` — `#/` radio, `#/now` full player, `#/tv`, `#/tvaudio` (third tab "טלוויזיה כשמע", `TvAudio.tsx`), `#/check` (`#/check?set=radio|tv|tv-audio` opens that set; `isCheckRoute`, `setFromHash`, `backHrefFor` in `diagnostics/sets.ts`). Prev/next stay inside the tab (`tabListFor` in `neighbors.ts`).
   No router library; the Android back button works through the hash.
 - **Diagnostics** (`#/check`, `src/diagnostics/`): three sets — radio, TV, TV as audio — probed from
-  the owner's phone; the copied report starts with `version:` and `set:` lines. This is the only way to
+  the owner's phone; the copied report starts with `version:` and `set:` lines (the tv-audio report adds warm-up timings). `CheckLink.tsx` ends every list screen
+  (radio, TV, TV as audio) and opens the set of that screen. "בדיקה מקיפה" runs all three sets with `runSet`, then offers a Markdown file
+  (`markdownReport.ts`: `toMarkdownReport`, `reportFileName`; download, and share where the browser allows). A cancelled run makes no file. This is the only way to
   test real playback: the dev container blocks broadcaster hosts.
 - **PWA**: `vite-plugin-pwa` precaches the app shell only (`runtimeCaching: []`), with `skipWaiting` +
   `clientsClaim`; `UpdateBanner` offers a refresh when a new version takes over (it never reloads by

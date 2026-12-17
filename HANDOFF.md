@@ -4,16 +4,16 @@
 > radio, free TV channels, and the sound of every TV channel as radio.
 > **Stack:** Vite + React 19 + TypeScript + Tailwind v4 + hls.js, PWA, no server | **Language:** English
 > code / Hebrew RTL UI
-> **Live:** https://noamh98.github.io/radio_il/ · **Version:** 1.4.0 · **Last updated:** 2026-12-17
+> **Live:** https://noamh98.github.io/radio_il/ · **Version:** 1.5.0 · **Last updated:** 2026-12-17
 
 ---
 
 ## Next step (read this first)
 
-Version 1.4.0 is live (387a48a). Waiting for the owner's phone checks
-(list: `docs/plans/radio-il-v1.4.md` section 8): 3 tabs, the "טלוויזיה כשמע" check (16 lines, `playing x/16`),
-"שמע בלבד" in the full player (channel 16, now 14, economy 10), background audio, lock-screen pause/resume,
-and Kan 11 time to sound. Write to the owner in Hebrew.
+Version 1.5.0 is built on branch `claude/v1.5` (not on `main` yet). Waiting for the owner's phone checks
+(list: `docs/plans/radio-il-v1.5.md` section 8): silent switch on Keshet 12, Now 14, Knesset, Channel 16
+("עובר לשמע בלבד…" line, lock screen), Reshet 13 unchanged, the check link at the end of each screen, and the full
+check with its Markdown file. Write to the owner in Hebrew.
 
 ## Current state
 
@@ -154,3 +154,4 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
 - Removed (owner): all Arabic content (`a-shams`, `makan-33`, the `arabic` group). Favorites for them are dropped silently.
 - Released 1.4.0 in docs and `package.json` (phase 5). Owner phone checks pending.
 - 2026-12-17: 1.4.1 adds warm-up timings (`warm-fetch`, `native`, `native-again`) to the tv-audio report; gate per plan v1.5 (`docs/plans/radio-il-v1.5.md`).
+- 2026-12-17: Released 1.5.0 in docs and `package.json` (v1.5 step 4): silent switch to `sc` on 4 tv-audio channels (`WARM_SWITCH_IDS`, `scWarmUp.ts`, engine `warming`/`coldSc`/`scFailed`), "עובר לשמע בלבד…" line, `CheckLink.tsx` on every list screen with `#/check?set=`, full check and Markdown file (`markdownReport.ts`). Owner phone checks pending.

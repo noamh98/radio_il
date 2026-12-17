@@ -22,6 +22,14 @@ description: Use when touching playback — src/player/* (engine, browser wiring
 | TV audio (`audioOnly`) | hls.js always; a separate audio track of the master is played alone (`audioRendition.ts`); else `lowestLevel.ts` caps to the cheapest level (audio-only level first). A track that never starts falls back at once. |
 | TV video | hls.js first (live buffer: `liveSyncDurationCount 4`, `maxBufferLength 30`), native only without MSE |
 
+## Warm-up and silent switch (`scWarmUp.ts`, 4 channels)
+- `WARM_SWITCH_IDS` stations play `streams[1]` (HLS) at once; `warmUp(sc)` runs beside it. The switch to `sc` is `connect({ direct: true })`
+  in the direct continuation of the `await warmUp(...)`: no timer, no extra `await` (the warm-up request is already aborted; a gap costs the warm server).
+- Cancel the warm-up only in `clearTimers()` and `release()` (abort + `generation` check). Warm-up ending when the state is not
+  `loading`/`playing`, or the `generation` changed: no switch.
+- After a switch the watchdog limit is `SC_SWITCH_LIMIT_MS` (5 s); a `sc` that never starts: `fail('sc-switch-timeout')` + `scFailed`. A failed HLS: `coldSc`
+  (cold `sc`, `LOAD_LIMIT_MS`). `warming` shows "עובר לשמע בלבד…" and is cleared on failure or timeout.
+
 ## TV stall and picture-in-picture (`tvStall.ts`, `tvPip.ts`)
 - `stallStep` is pure: time is passed in, nothing reads a clock. Tests drive it with numbers.
 - One jump to the live edge per stall (`jumped` flag), after `TV_JUMP_AFTER_MS`; fail after `TV_STALL_LIMIT_MS`.

@@ -42,6 +42,7 @@ Hosting: GitHub Pages, built and deployed by `.github/workflows/deploy.yml` on p
 - **Responsibility:** play one station at a time on one `<audio>` element; states
   `idle/loading/playing/paused/reconnecting/failed`; stream fallback; 3 retries (1/3/8 s, jitter);
   watchdog (load 15 s, stall 10 s); teardown 60 s after pause; reconnect on `online` / visible.
+- **Silent switch (1.5.0):** on 4 tv-audio channels (`WARM_SWITCH_IDS`) it plays the HLS twin at once, warms the `sc` host through `EngineDeps.warmUp` (`scWarmUp.ts`) and switches to `sc` in the continuation of the warm-up `await`; `EngineDeps.warmSwitch` says which stations. Flags: `warming` (in `AudioInfo`), `switchedSc`, `coldSc`, `scFailed`.
 - **Does NOT:** touch the DOM beyond the media element, know about React, or know about the TV.
 - **Depends on:** injected `EngineDeps` (media, hls factory, clock, timers, random) — `browser.ts`
   builds the real ones; tests build fakes.
@@ -66,7 +67,7 @@ Hosting: GitHub Pages, built and deployed by `.github/workflows/deploy.yml` on p
 
 ### Diagnostics — `src/diagnostics/`, `src/pages/Diagnostics.tsx`
 - **Responsibility:** probe every stream of one set (`radio`, `tv`, `tv-audio`) from the phone; plain
-  report with `version:` and `set:` header for the owner to paste.
+  report with `version:` and `set:` header for the owner to paste. `CheckLink.tsx` ends every list screen and opens `#/check?set=…`; `setFromHash` / `backHrefFor` (`sets.ts`) pick the set and the way back. The full check runs the 3 sets in a row and builds a Markdown file (`markdownReport.ts`, pure) for download or share.
 - **Depends on:** `audioRendition.ts` and `lowestLevel.ts` (same audio choice as the engine for TV audio).
 
 ### PWA shell — `vite.config.ts`, `src/components/useAppUpdate.ts`, `UpdateBanner.tsx`, `src/version.ts`
@@ -78,6 +79,7 @@ Hosting: GitHub Pages, built and deployed by `.github/workflows/deploy.yml` on p
 **Change together:**
 - `engine.ts` ↔ `engine.test.ts` fakes (`FakeMedia`, `FakeHls`) — the `HlsLike`/`MediaLike` interfaces.
 - `lowestLevel.ts` ↔ `audioRendition.ts` ↔ `browser.ts` ↔ `diagnostics/probe.ts` — one audio choice for play and probe.
+- `scWarmUp.ts` ↔ `engine.ts` ↔ `diagnostics/probe.ts` (`WARM_TIMEOUT_MS`) ↔ `WARM_SWITCH_IDS` in `data/index.ts`.
 - `stations.schema.ts` ↔ both JSON files ↔ `groupLabels` / category labels in the UI.
 - `TvPlayer.tsx` ↔ `mediaSession.ts` (`claimMediaSession`) ↔ engine subscription.
 - `sleepTimerStore.ts` (`onSleepEnd`) ↔ `Tv.tsx`: the timer end must close the TV player.
