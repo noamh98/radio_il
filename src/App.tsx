@@ -3,6 +3,7 @@ import Home from './pages/Home'
 import Diagnostics from './pages/Diagnostics'
 import NowPlaying from './pages/NowPlaying'
 import Tv from './pages/Tv'
+import TvAudio from './pages/TvAudio'
 import { OfflineNotice } from './components/OfflineNotice'
 import { UpdateBanner } from './components/UpdateBanner'
 
@@ -15,7 +16,13 @@ function subscribe(onChange: () => void) {
 export default function App() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash)
   const page =
-    hash === '#/check' ? <Diagnostics /> : hash === '#/now' ? <NowPlaying /> : hash === '#/tv' ? <Tv /> : <Home />
+    hash === '#/check' ? <Diagnostics /> : hash === '#/now' ? <NowPlaying /> : hash === '#/tv' ? (
+      <Tv />
+    ) : hash === '#/tvaudio' ? (
+      <TvAudio />
+    ) : (
+      <Home />
+    )
   return (
     <>
       <UpdateBanner />

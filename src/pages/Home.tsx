@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { radioStations } from '../data'
-import { groupLabels, radioGroupOrder, type Station } from '../data/stations.schema'
+import { broadcastRadioStations, radioStations } from '../data'
+import { groupLabels, radioGroupOrder } from '../data/stations.schema'
 import { ChevronDownIcon, SearchIcon } from '../components/icons'
 import { MiniPlayer } from '../components/MiniPlayer'
 import { VersionTag } from '../components/VersionTag'
-import { PlayButton } from '../components/PlayButton'
+import { RestoredMiniPlayer } from '../components/RestoredMiniPlayer'
 import { StarButton } from '../components/StarButton'
 import { Tabs } from '../components/Tabs'
 import { StationBadge } from '../components/StationBadge'
@@ -12,24 +12,6 @@ import { getEngine, usePlayer } from '../player/usePlayer'
 import { prefsStore, recentToShow, usePrefs } from '../state/prefs'
 import { filterStations } from '../state/search'
 import { isSectionOpen, toggleSection, toSections } from '../state/sections'
-
-/** The last station, shown paused after a fresh start. Browsers block autoplay, so the button plays it. */
-function RestoredMiniPlayer({ station }: { station: Station }) {
-  return (
-    <div className="sticky bottom-0 bg-ground px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <div className="flex min-h-17 items-center gap-3 rounded-[18px] border border-line-strong bg-surface-raised px-3 py-2">
-        <div className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
-          <StationBadge station={station} size="md" />
-          <div className="min-w-0">
-            <div className="truncate text-base font-bold">{station.name}</div>
-            <span className="text-[13px] text-muted">בהשהיה</span>
-          </div>
-        </div>
-        <PlayButton state="paused" stationName={station.name} onClick={() => getEngine().play(station)} />
-      </div>
-    </div>
-  )
-}
 
 export default function Home() {
   const { station: current } = usePlayer()
@@ -43,7 +25,7 @@ export default function Home() {
   }, [current])
 
   const searching = query.trim() !== ''
-  const sections = toSections(filterStations(radioStations, query), radioGroupOrder, (s) => s.group)
+  const sections = toSections(filterStations(broadcastRadioStations, query), radioGroupOrder, (s) => s.group)
   const favoriteStations = favorites.flatMap((id) => radioStations.find((s) => s.id === id) ?? [])
   const recentStations = recentToShow(prefs).flatMap((id) => radioStations.find((s) => s.id === id) ?? [])
   const lastStation = lastStationId ? radioStations.find((s) => s.id === lastStationId) : undefined

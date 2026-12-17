@@ -96,6 +96,14 @@ for (const s of shortcuts) {
     if (title !== 'רדיו ישראלי') fail(`offline reload shows "${title}"`)
     const offlineNotice = await page.getByText('אין חיבור לאינטרנט').count()
     if (offlineNotice !== 1) fail('offline notice is missing')
+    await page.evaluate(() => {
+      window.location.hash = '#/tvaudio'
+    })
+    await page.getByRole('heading', { level: 1, name: 'טלוויזיה כשמע' }).waitFor({ timeout: 5000 }).catch(() => {})
+    const audioTitle = await page.getByRole('heading', { level: 1 }).innerText()
+    if (audioTitle !== 'טלוויזיה כשמע') fail(`offline #/tvaudio shows "${audioTitle}"`)
+    const audioNotice = await page.getByText('אין חיבור לאינטרנט').count()
+    if (audioNotice !== 1) fail(`offline notice on #/tvaudio: ${audioNotice}`)
     console.log(`check-pwa: page stream requests ${pageStreamRequests.length}, through service worker ${swStreamRequests.length}`)
   } finally {
     await browser.close()
