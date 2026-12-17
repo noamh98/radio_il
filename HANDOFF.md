@@ -10,7 +10,7 @@
 
 ## Next step (read this first)
 
-Version 1.4.0 is built on branch `claude/plan-v1.4` (not on `main` yet). Waiting for the owner's phone checks
+Version 1.4.0 is live (387a48a). Waiting for the owner's phone checks
 (list: `docs/plans/radio-il-v1.4.md` section 8): 3 tabs, the "טלוויזיה כשמע" check (16 lines, `playing x/16`),
 "שמע בלבד" in the full player (channel 16, now 14, economy 10), background audio, lock-screen pause/resume,
 and Kan 11 time to sound. Write to the owner in Hebrew.
@@ -138,7 +138,9 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
 - Rule (owner): plan improver, plan QA and the final pre-release review run on opus (AGENTS.md → Plan gate).
 - 2026-12-16: TV-as-audio (audioOnly) now feeds only audio to MSE (`audioOnlyBuffer.ts`, wired in `browser.ts` createHls): a muxed TS stream gave the engine element a video SourceBuffer and Android Chrome pauses such media in the background.
 
-### 2026-12-17 (v1.4.0)
+### 2026-12-17
+- Released 1.4.0 (387a48a, deploy success). Final review (opus): release; its F1 fixed before release (an ended
+  stream fell into the outside-pause path and stayed paused; now it moves to the next stream). (v1.4.0)
 - Added (v1.4, phases 1–4): `TV_AUDIO_IDS` (9 channels), `tvAudioStations`, `scAudioUrl` (plain `sc` stream first on the 6 Redge
   channels; Kan has none), third tab `#/tvaudio` (`TvAudio.tsx`, `RestoredMiniPlayer.tsx`), `tabListFor` in `neighbors.ts`,
   engine path `direct` with a "שמע בלבד" line and no cellular warning, `probePathFor` and native-audio probe, `unknown` codecs.
