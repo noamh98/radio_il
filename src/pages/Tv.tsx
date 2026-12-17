@@ -3,6 +3,7 @@ import { tvChannels } from '../data'
 import { tvCategories, tvCategoryLabels, type Station } from '../data/stations.schema'
 import { ExternalIcon, PlayIcon } from '../components/icons'
 import { Tabs } from '../components/Tabs'
+import { CheckLink } from '../components/CheckLink'
 import { Alert } from '../components/Alert'
 import { SleepTimerButton } from '../components/SleepTimerButton'
 import { TvPlayer } from '../components/TvPlayer'
@@ -135,6 +136,7 @@ export default function Tv() {
             </ul>
           </section>
         ))}
+        <CheckLink set="tv" />
       </main>
     </div>
   )

@@ -37,3 +37,20 @@ export function targetsFor(set: CheckSet, radioList: readonly Station[], tvList:
     : radioList.filter((s) => s.group === 'tvAudio')
   return stations.flatMap((station) => station.streams.map((stream) => ({ station, stream })))
 }
+
+/** True for `#/check` and `#/check?…`, false for anything else (`#/checkx`). */
+export function isCheckRoute(hash: string): boolean {
+  return hash === '#/check' || hash.startsWith('#/check?')
+}
+
+/** The set named by `?set=` in the hash. Missing or unknown: radio. */
+export function setFromHash(hash: string): CheckSet {
+  const query = hash.split('?')[1] ?? ''
+  const value = new URLSearchParams(query).get('set')
+  return checkSets.find((s) => s === value) ?? 'radio'
+}
+
+/** The screen the back link of a check returns to. */
+export function backHrefFor(set: CheckSet): string {
+  return set === 'radio' ? '#/' : set === 'tv' ? '#/tv' : '#/tvaudio'
+}

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import Home from './pages/Home'
 import Diagnostics from './pages/Diagnostics'
 import NowPlaying from './pages/NowPlaying'
+import { isCheckRoute } from './diagnostics/sets'
 import Tv from './pages/Tv'
 import TvAudio from './pages/TvAudio'
 import { OfflineNotice } from './components/OfflineNotice'
@@ -16,7 +17,7 @@ function subscribe(onChange: () => void) {
 export default function App() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash)
   const page =
-    hash === '#/check' ? <Diagnostics /> : hash === '#/now' ? <NowPlaying /> : hash === '#/tv' ? (
+    isCheckRoute(hash) ? <Diagnostics /> : hash === '#/now' ? <NowPlaying /> : hash === '#/tv' ? (
       <Tv />
     ) : hash === '#/tvaudio' ? (
       <TvAudio />

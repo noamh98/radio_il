@@ -5,6 +5,7 @@ import { RestoredMiniPlayer } from '../components/RestoredMiniPlayer'
 import { StarButton } from '../components/StarButton'
 import { StationBadge } from '../components/StationBadge'
 import { Tabs } from '../components/Tabs'
+import { CheckLink } from '../components/CheckLink'
 import { getEngine, usePlayer } from '../player/usePlayer'
 import { prefsStore, usePrefs } from '../state/prefs'
 
@@ -45,6 +46,7 @@ export default function TvAudio() {
             )
           })}
         </ul>
+        <CheckLink set="tv-audio" />
         <div className="h-4" aria-hidden="true" />
       </main>
 

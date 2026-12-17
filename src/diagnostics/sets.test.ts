@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { broadcastRadioStations, radioStations, TV_AUDIO_IDS, tvChannels } from '../data'
 import { scAudioUrl } from '../data/scAudio'
 import type { Station } from '../data/stations.schema'
-import { checkSetLabels, checkSets, probeModeOf, targetsFor } from './sets'
+import { backHrefFor, checkSetLabels, checkSets, isCheckRoute, probeModeOf, setFromHash, targetsFor } from './sets'
 
 const radio: Station = { id: 'r', name: 'R', short: 'r', color: '#FFFFFF', group: 'public', streams: [{ url: 'https://a.example/r1', format: 'mp3' }, { url: 'https://a.example/r2', format: 'aac' }] }
 const tv: Station = { id: 't', name: 'T', short: 't', color: '#FFFFFF', group: 'tv', category: 'main', streams: [{ url: 'https://a.example/t', format: 'hls' }] }
@@ -45,5 +45,29 @@ describe('check sets', () => {
     expect(audio.map((t) => t.stream.url)).toEqual(expected)
     expect(new Set(audio.map((t) => t.station.id)).size).toBe(9)
     expect(audio.every((t) => (t.stream.format === 'hls') === Boolean(t.stream.audioOnly))).toBe(true)
+  })
+})
+
+describe('check route', () => {
+  it('setFromHash reads radio, tv and tv-audio', () => {
+    expect(setFromHash('#/check?set=radio')).toBe('radio')
+    expect(setFromHash('#/check?set=tv')).toBe('tv')
+    expect(setFromHash('#/check?set=tv-audio')).toBe('tv-audio')
+  })
+  it('setFromHash falls back to radio for a missing or unknown set', () => {
+    expect(setFromHash('#/check')).toBe('radio')
+    expect(setFromHash('#/check?set=')).toBe('radio')
+    expect(setFromHash('#/check?set=nope')).toBe('radio')
+  })
+  it('isCheckRoute accepts #/check with and without ?set= and rejects #/checkx', () => {
+    expect(isCheckRoute('#/check')).toBe(true)
+    expect(isCheckRoute('#/check?set=tv')).toBe(true)
+    expect(isCheckRoute('#/checkx')).toBe(false)
+    expect(isCheckRoute('#/tv')).toBe(false)
+  })
+  it('backHrefFor returns the screen of each set', () => {
+    expect(backHrefFor('radio')).toBe('#/')
+    expect(backHrefFor('tv')).toBe('#/tv')
+    expect(backHrefFor('tv-audio')).toBe('#/tvaudio')
   })
 })

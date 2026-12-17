@@ -3,8 +3,10 @@ import { radioStations, tvChannels } from '../data'
 import { isCancelled, probeStream } from '../diagnostics/probe'
 import { BackIcon } from '../components/icons'
 import { VersionTag } from '../components/VersionTag'
+import { Alert } from '../components/Alert'
+import { reportFileName, toMarkdownReport, type SetRun } from '../diagnostics/markdownReport'
 import { versionLine } from '../version'
-import { checkSetLabels, checkSets, probeModeOf, targetsFor, type CheckSet } from '../diagnostics/sets'
+import { backHrefFor, checkSetLabels, checkSets, probeModeOf, setFromHash, targetsFor, type CheckSet } from '../diagnostics/sets'
 import { countPlaying, mbPerHour, toReport, verdictOf, type AudioProbe, type LevelInfo, type Outcome, type ProbeResult } from '../diagnostics/summary'
 
 const targets: Record<CheckSet, ReturnType<typeof targetsFor>> = {
@@ -47,18 +49,55 @@ function AudioLine({ audio }: { audio: AudioProbe }) {
   )
 }
 
+const emptyResults = (): Record<CheckSet, ProbeResult[]> => ({ radio: [], tv: [], 'tv-audio': [] })
+
+/** One set, one stream at a time (parallel playback would distort the timings). Null = stopped. */
+async function runSet(
+  set: CheckSet,
+  signal: AbortSignal,
+  onStart: (stationName: string) => void,
+  onResult: (result: ProbeResult) => void,
+): Promise<ProbeResult[] | null> {
+  const done: ProbeResult[] = []
+  for (const { station, stream } of targets[set]) {
+    if (signal.aborted) return null
+    onStart(station.name)
+    const result = await probeStream(station, stream, probeModeOf[set], signal)
+    if (isCancelled(result) || signal.aborted) return null // a stopped probe is not a failed stream
+    done.push(result)
+    onResult(result)
+  }
+  return done
+}
+
+function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
 const secondaryButton = 'min-h-13 rounded-[14px] border border-line-strong px-5 font-medium'
 
 export default function Diagnostics() {
-  const [set, setSet] = useState<CheckSet>('radio')
-  const [results, setResults] = useState<ProbeResult[]>([])
+  const [set, setSet] = useState<CheckSet>(() => setFromHash(location.hash))
+  const [results, setResults] = useState<Record<CheckSet, ProbeResult[]>>(emptyResults)
   const [running, setRunning] = useState(false)
+  const [full, setFull] = useState(false)
+  const [markdown, setMarkdown] = useState<string | null>(null)
+  const [fileDate, setFileDate] = useState(() => new Date())
   const [current, setCurrent] = useState('')
   const [copied, setCopied] = useState(false)
   const controller = useRef<AbortController | null>(null)
 
   const list = targets[set]
-  const report = `version: ${versionLine}\n` + toReport(set, results, navigator.userAgent, location.origin)
+  const shown = results[set]
+  const report = `version: ${versionLine}\n` + toReport(set, shown, navigator.userAgent, location.origin)
+  const back = backHrefFor(set)
 
   // Leaving the page stops a running check: its probes must not keep loading streams.
   useEffect(() => () => controller.current?.abort('unmounted'), [])
@@ -66,28 +105,55 @@ export default function Diagnostics() {
   function choose(next: CheckSet) {
     if (running || next === set) return
     setSet(next)
-    setResults([])
+    setResults(emptyResults())
+    setMarkdown(null)
     setCopied(false)
   }
 
-  async function run() {
+  async function run(sets: readonly CheckSet[]) {
     const ctl = new AbortController()
     controller.current = ctl
     setRunning(true)
+    setFull(sets.length > 1)
     setCopied(false)
-    setResults([])
-    // One stream at a time: parallel playback would distort the timings.
-    for (const { station, stream } of list) {
-      if (ctl.signal.aborted) break
-      setCurrent(station.name)
-      const result = await probeStream(station, stream, probeModeOf[set], ctl.signal)
-      if (isCancelled(result) || ctl.signal.aborted) break // a stopped probe is not a failed stream
-      setResults((prev) => [...prev, result])
+    setMarkdown(null)
+    setResults(emptyResults())
+    const runs: SetRun[] = []
+    for (const id of sets) {
+      setSet(id)
+      const done = await runSet(id, ctl.signal, setCurrent, (r) => setResults((prev) => ({ ...prev, [id]: [...prev[id], r] })))
+      runs.push({ set: id, results: done ?? [], cancelled: done === null })
+      if (done === null) break
     }
     if (controller.current === ctl) controller.current = null
     if (ctl.signal.reason === 'unmounted') return
+    if (sets.length > 1) {
+      const date = new Date()
+      setFileDate(date)
+      setMarkdown(toMarkdownReport(runs, { version: versionLine, userAgent: navigator.userAgent, origin: location.origin, date }))
+    }
     setCurrent('')
     setRunning(false)
+  }
+
+  const reportName = reportFileName(fileDate)
+  const shareName = reportName.replace(/\.md$/, '.txt')
+  // Chrome shares text/plain files, not text/markdown: the content is the same.
+  const shareFile = () => (markdown ? new File([markdown], shareName, { type: 'text/plain' }) : null)
+  const canShareFile = typeof navigator.canShare === 'function' && markdown !== null && navigator.canShare({ files: [shareFile()!] })
+  const canShareText = typeof navigator.share === 'function'
+
+  function download() {
+    if (markdown) saveBlob(new Blob([markdown], { type: 'text/markdown' }), reportName)
+  }
+
+  async function share() {
+    try {
+      if (canShareFile) await navigator.share({ files: [shareFile()!], title: shareName })
+      else if (markdown) await navigator.share({ text: markdown })
+    } catch {
+      // The owner closed the share sheet.
+    }
   }
 
   async function copy() {
@@ -102,7 +168,7 @@ export default function Diagnostics() {
   return (
     <main className="mx-auto max-w-xl px-4 pt-5 pb-8">
       <div className="flex items-center gap-3">
-        <a href="#/" aria-label="חזרה לדף הבית" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface">
+        <a href={back} aria-label="חזרה" className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface">
           <BackIcon />
         </a>
         <h1 className="text-[26px] font-bold">בדיקת שידורים</h1>
@@ -133,46 +199,68 @@ export default function Diagnostics() {
       <div className="mt-4 flex flex-wrap gap-3">
         <button
           type="button"
-          onClick={run}
+          onClick={() => run([set])}
           disabled={running}
           className="min-h-13 rounded-[14px] bg-accent px-5 font-bold text-on-accent disabled:opacity-50"
         >
-          {running ? 'בודק…' : `בדיקת ${checkSetLabels[set]}`}
+          {running && !full ? 'בודק…' : `בדיקת ${checkSetLabels[set]}`}
+        </button>
+        <button type="button" onClick={() => run(checkSets)} disabled={running} className={`${secondaryButton} disabled:opacity-50`}>
+          {running && full ? 'בודק…' : 'בדיקה מקיפה'}
         </button>
         {running && (
           <button type="button" onClick={() => controller.current?.abort()} className={secondaryButton}>
             עצור
           </button>
         )}
-        {!running && results.length > 0 && (
+        {!running && shown.length > 0 && (
           <button type="button" onClick={copy} className={secondaryButton}>
             {copied ? 'הועתק' : 'העתק תוצאות'}
           </button>
         )}
-        {!running && results.length > 0 && (
-          <a href="#/" className={`inline-flex items-center ${secondaryButton}`}>
-            חזרה לדף הבית
+        {!running && shown.length > 0 && (
+          <a href={back} className={`inline-flex items-center ${secondaryButton}`}>
+            חזרה
           </a>
         )}
       </div>
 
+      {!running && (
+        <div className="mt-4">
+          <Alert>הבדיקה המקיפה נמשכת כ-10 דקות ומורידה עד כמה מאות מגה-בייט. עדיף Wi-Fi. השאירו את המסך דלוק.</Alert>
+        </div>
+      )}
+
+      {!running && markdown !== null && (
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button type="button" onClick={download} className="min-h-13 rounded-[14px] bg-accent px-5 font-bold text-on-accent">
+            הורדת הדוח
+          </button>
+          {(canShareFile || canShareText) && (
+            <button type="button" onClick={share} className={secondaryButton}>
+              שליחה
+            </button>
+          )}
+        </div>
+      )}
+
       <p className="mt-4" aria-live="polite">
-        <span dir="ltr">{results.length}/{list.length}</span> נבדקו
-        {results.length > 0 && (
+        <span dir="ltr">{shown.length}/{list.length}</span> נבדקו
+        {shown.length > 0 && (
           <>
             {' · '}
-            <span dir="ltr">{countPlaying(results)}</span> מנגנים
+            <span dir="ltr">{countPlaying(shown)}</span> מנגנים
           </>
         )}
         {current && ` · עכשיו: ${current}`}
       </p>
 
       <ul className="mt-4 space-y-3">
-        {results.map((r) => {
+        {shown.map((r, i) => {
           const plays = verdictOf(r) === 'plays'
           return (
             <li
-              key={r.url}
+              key={`${set}-${i}-${r.url}`}
               className={`rounded-2xl border p-3 ${plays ? 'border-live-dot bg-live-bg' : 'border-warn-line bg-warn-bg'}`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -213,7 +301,7 @@ export default function Diagnostics() {
         })}
       </ul>
 
-      {!running && results.length > 0 && (
+      {!running && shown.length > 0 && (
         <label className="mt-6 block">
           <span className="text-muted">הדוח לשליחה:</span>
           <textarea
@@ -226,7 +314,7 @@ export default function Diagnostics() {
       )}
 
       <p className="pt-6 text-center">
-        <a href="#/" className="inline-flex min-h-11 items-center px-3 text-sm text-muted underline">חזרה לדף הבית</a>
+        <a href={back} className="inline-flex min-h-11 items-center px-3 text-sm text-muted underline">חזרה</a>
       </p>
       <div className="mt-2">
         <VersionTag />

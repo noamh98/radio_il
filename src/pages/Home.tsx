@@ -3,7 +3,7 @@ import { broadcastRadioStations, radioStations } from '../data'
 import { groupLabels, radioGroupOrder } from '../data/stations.schema'
 import { ChevronDownIcon, SearchIcon } from '../components/icons'
 import { MiniPlayer } from '../components/MiniPlayer'
-import { VersionTag } from '../components/VersionTag'
+import { CheckLink } from '../components/CheckLink'
 import { RestoredMiniPlayer } from '../components/RestoredMiniPlayer'
 import { StarButton } from '../components/StarButton'
 import { Tabs } from '../components/Tabs'
@@ -150,12 +150,7 @@ export default function Home() {
           )}
         </section>
 
-        <p className="py-6 text-center">
-          <a href="#/check" className="inline-flex min-h-11 items-center px-3 text-sm text-muted underline">
-            בדיקת שידורים
-          </a>
-        </p>
-        <VersionTag />
+        <CheckLink set="radio" />
         <div className="h-4" aria-hidden="true" />
       </main>
 
