@@ -44,5 +44,11 @@ export const tvAudioStations: Station[] = stationListSchema.parse(
   }),
 )
 
+/**
+ * TV-as-audio stations that start on HLS and switch silently to their plain-audio (sc) stream once the
+ * cold sc server is warm (owner decision, 17.12.2026). Reshet 13 and economy 10 stay cold: warming is unreliable there.
+ */
+export const WARM_SWITCH_IDS: readonly string[] = ['keshet-12-audio', 'now-14-audio', 'knesset-audio', 'channel-16-audio']
+
 /** Everything the radio engine plays: the radio stations, then the sound of the chosen TV channels. */
 export const radioStations: Station[] = stationListSchema.parse([...broadcastRadioStations, ...tvAudioStations])

@@ -1,5 +1,6 @@
 import type { Station } from '../data/stations.schema'
 import type { AudioPath, AudioRendition } from './audioRendition'
+import type { WarmUpResult } from './scWarmUp'
 
 export type PlayerState = 'idle' | 'loading' | 'playing' | 'paused' | 'reconnecting' | 'failed'
 
@@ -15,6 +16,8 @@ export type AudioInfo = {
   path: AudioPath
   /** Bits per second. Null until it is known. */
   bitrate: number | null
+  /** True while the plain-audio server is warming and the HLS stream plays meanwhile. Omitted otherwise. */
+  warming?: boolean
 }
 
 /** The part of HTMLMediaElement the engine uses. Tests pass a fake. */
@@ -72,6 +75,10 @@ export type EngineDeps = {
   createHls: (options: HlsOptions) => Promise<HlsLike | null>
   /** Finds the separate audio track of a TV channel. Null when there is none or the playlist cannot be read. */
   resolveAudioRendition?: (masterUrl: string) => Promise<AudioRendition | null>
+  /** Wakes a cold plain-audio server. Resolves when it is ready; must stop when the signal aborts. */
+  warmUp?: (url: string, signal: AbortSignal) => Promise<WarmUpResult>
+  /** True for stations that start on HLS and switch to their plain-audio stream once it is warm. */
+  warmSwitch?: (stationId: string) => boolean
   now: () => number
   setTimeout: (fn: () => void, ms: number) => number
   clearTimeout: (id: number) => void
@@ -86,6 +93,8 @@ export const WATCHDOG_TICK_MS = 2000
 export const STALL_LIMIT_MS = 10000
 /** Loading for this long without sound: try the next source. */
 export const LOAD_LIMIT_MS = 15000
+/** A plain-audio stream that was just warmed must start within this time, or the HLS stream takes over. */
+export const SC_SWITCH_LIMIT_MS = 5000
 /** Paused for this long: drop the connection to save data. */
 export const TEARDOWN_AFTER_PAUSE_MS = 60000
 
@@ -98,6 +107,16 @@ export class PlayerEngine {
   private renditionOf: string | null = null
   /** Streams whose separate audio track did not start: they play the old way until the next tap. */
   private renditionFailed = new Set<string>()
+  /** Streams of a warm-switch station: the sc stream did not start, so it is skipped until the next tap. */
+  private scFailed = false
+  /** One-shot: the next connect() plays the sc stream cold, with no warm-up (the moved HLS stream failed). */
+  private coldSc = false
+  /** True while the HLS stream plays ahead of the sc stream (streamIndex stays 0). */
+  private warmHls = false
+  /** True while the sc stream plays after the silent switch: it gets the short load limit. */
+  private switchedSc = false
+  private warming = false
+  private warmAbort: AbortController | null = null
   private streamIndex = 0
   private attempt = 0
   private stateSince = 0
@@ -141,6 +160,8 @@ export class PlayerEngine {
   play(station: Station): void {
     this.clearTimers()
     this.renditionFailed.clear() // a new tap may try the separate audio track again
+    this.scFailed = false
+    this.coldSc = false
     this.attempt = 0
     this.streamIndex = 0
     this.set({ station, lastError: null })
@@ -182,12 +203,23 @@ export class PlayerEngine {
     if (this.snapshot.state === 'failed') this.resume()
   }
 
-  private async connect(): Promise<void> {
+  private async connect(options: { direct?: boolean } = {}): Promise<void> {
     const station = this.snapshot.station
     if (!station) return
-    const stream = station.streams[this.streamIndex]
+    const direct = options.direct === true
+    const cold = this.coldSc
+    this.coldSc = false
+    const warmStation = this.isWarmStation(station)
+    // The sc stream did not start before: play the HLS stream, no warm-up.
+    if (!direct && warmStation && this.scFailed && this.streamIndex === 0) this.streamIndex = 1
+    // A warm-switch station plays its HLS stream at once and warms the sc stream meanwhile.
+    const warm = !direct && warmStation && !cold && this.streamIndex === 0
+    this.warmHls = warm
+    this.switchedSc = direct
+    const stream = station.streams[warm ? 1 : this.streamIndex] // the stream that plays now
     const generation = ++this.generation
     this.release()
+    if (warm) this.startWarmUp(station.streams[0].url, generation) // after release(), which cancels a warm-up
     this.setAudioInfo(null)
     this.set({ state: 'loading' })
     this.stateSince = this.deps.now() // also when the state was already 'loading'
@@ -218,11 +250,11 @@ export class PlayerEngine {
         if (audioOnly) {
           const declared = rendition?.bitrate ?? null
           this.renditionOf = rendition ? stream.url : null
-          this.setAudioInfo({ path: rendition ? 'audio-rendition' : 'lowest-level', bitrate: declared })
+          this.setAudioInfo({ path: rendition ? 'audio-rendition' : 'lowest-level', bitrate: declared, ...(this.warming ? { warming: true } : {}) })
           if (generation !== this.generation) return
           hls.onBitrate?.((bitrate) => {
             if (generation !== this.generation || declared !== null || !this.audioInfo) return
-            this.setAudioInfo({ ...this.audioInfo, bitrate })
+            this.setAudioInfo({ ...this.audioInfo, bitrate }) // keeps warming
           })
         }
         // A separate audio track is a normal media playlist: played alone, no picture is downloaded.
@@ -247,6 +279,50 @@ export class PlayerEngine {
       else if (e instanceof Error && e.name === 'AbortError') return
       else this.fail(e instanceof Error ? e.name : 'play-rejected')
     })
+  }
+
+  private isWarmStation(station: Station): boolean {
+    const { warmUp, warmSwitch } = this.deps
+    return (
+      !!warmUp &&
+      !!warmSwitch?.(station.id) &&
+      station.streams[0]?.format !== 'hls' &&
+      station.streams[1]?.format === 'hls'
+    )
+  }
+
+  private startWarmUp(url: string, generation: number): void {
+    const warmUp = this.deps.warmUp
+    if (!warmUp) return
+    const controller = new AbortController()
+    this.warmAbort = controller
+    this.warming = true
+    void this.awaitWarmUp(warmUp, url, controller, generation)
+  }
+
+  private async awaitWarmUp(
+    warmUp: NonNullable<EngineDeps['warmUp']>,
+    url: string,
+    controller: AbortController,
+    generation: number,
+  ): Promise<void> {
+    let result: WarmUpResult
+    try {
+      result = await warmUp(url, controller.signal)
+    } catch {
+      result = { ok: false, reason: 'network' }
+    }
+    // Nothing may sit between the answer and the switch: the server cools down again.
+    if (generation !== this.generation || controller.signal.aborted) return
+    if (!result.ok) {
+      this.warmAbort = null
+      this.warming = false
+      if (this.audioInfo?.warming) this.setAudioInfo({ path: this.audioInfo.path, bitrate: this.audioInfo.bitrate })
+      return
+    }
+    const { state } = this.snapshot
+    if (state !== 'loading' && state !== 'playing') return
+    void this.connect({ direct: true })
   }
 
   /** Never rejects: without a separate audio track the stream plays on its cheapest level. */
@@ -310,6 +386,15 @@ export class PlayerEngine {
       return
     }
 
+    // The HLS stream that played ahead failed: the sc stream plays cold, with no warm-up.
+    if (this.warmHls) {
+      this.coldSc = true
+      void this.connect()
+      return
+    }
+    // The sc stream never started: skip it until the next tap.
+    if (state === 'loading' && this.streamIndex === 0 && this.isWarmStation(station)) this.scFailed = true
+
     if (this.streamIndex < station.streams.length - 1) {
       this.streamIndex += 1
       void this.connect()
@@ -345,12 +430,14 @@ export class PlayerEngine {
   private checkHealth(): void {
     const now = this.deps.now()
     const { state } = this.snapshot
-    if (state === 'loading' && now - this.stateSince > LOAD_LIMIT_MS) this.fail('load-timeout')
+    const limit = this.switchedSc ? SC_SWITCH_LIMIT_MS : LOAD_LIMIT_MS
+    if (state === 'loading' && now - this.stateSince > limit) this.fail(this.switchedSc ? 'sc-switch-timeout' : 'load-timeout')
     else if (state === 'playing' && now - this.lastProgressAt > STALL_LIMIT_MS) this.fail('stalled')
   }
 
   /** Closes the connection. The element stays, so the app keeps one audio element for its whole life. */
   private release(): void {
+    this.cancelWarmUp()
     this.hls?.destroy()
     this.hls = null
     this.renditionOf = null
@@ -362,7 +449,14 @@ export class PlayerEngine {
     m.load()
   }
 
+  private cancelWarmUp(): void {
+    this.warmAbort?.abort()
+    this.warmAbort = null
+    this.warming = false
+  }
+
   private clearTimers(): void {
+    this.cancelWarmUp()
     this.stopWatchdog()
     if (this.retryTimer !== null) this.deps.clearTimeout(this.retryTimer)
     if (this.teardownTimer !== null) this.deps.clearTimeout(this.teardownTimer)
@@ -371,8 +465,9 @@ export class PlayerEngine {
   }
 
   private setAudioInfo(next: AudioInfo | null): void {
+    if (next && this.warming) next = { ...next, warming: true }
     const prev = this.audioInfo
-    if (prev === next || (prev && next && prev.path === next.path && prev.bitrate === next.bitrate)) return
+    if (prev === next || (prev && next && prev.path === next.path && prev.bitrate === next.bitrate && prev.warming === next.warming)) return
     this.audioInfo = next
     this.audioListeners.forEach((l) => l())
   }

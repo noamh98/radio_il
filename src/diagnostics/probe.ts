@@ -1,13 +1,12 @@
 import type { Station, Stream } from '../data/stations.schema'
 import { resolveAudioRendition } from '../player/audioRendition'
-import { warmUp } from '../player/scWarmUp'
+import { WARM_TIMEOUT_MS, warmUp } from '../player/scWarmUp'
 import { capToCheapestLevel, lowestLevelConfig, watchBitrate } from '../player/lowestLevel'
 import type { ProbeMode } from './sets'
 import type { LevelInfo, Outcome, ProbeResult } from './summary'
 
 const PLAY_TIMEOUT_MS = 15000
 const FETCH_TIMEOUT_MS = 8000
-const WARM_TIMEOUT_MS = 20000
 
 /** Reads the status and content type. A refusal means CORS or network: the browser does not say which. */
 async function probeHeaders(url: string, signal: AbortSignal): Promise<Pick<ProbeResult, 'httpStatus' | 'contentType' | 'cors'>> {

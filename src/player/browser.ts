@@ -4,6 +4,8 @@ import { capToCheapestLevel, lowestLevelConfig, watchBitrate } from './lowestLev
 import { createAudioOnlyBufferController } from './audioOnlyBuffer'
 import { attachMediaSession } from './mediaSession'
 import { neighbor, tabListFor } from './neighbors'
+import { warmUp, WARM_TIMEOUT_MS } from './scWarmUp'
+import { WARM_SWITCH_IDS } from '../data'
 import { prefsStore } from '../state/prefs'
 
 async function createHls({ lowestLevel }: HlsOptions): Promise<HlsLike | null> {
@@ -35,6 +37,8 @@ export function createBrowserEngine(): PlayerEngine {
     media: audio as MediaLike,
     createHls,
     resolveAudioRendition: (url) => resolveAudioRendition(url),
+    warmUp: (url, signal) => warmUp(url, { fetch: (u, i) => fetch(u, i), signal, timeoutMs: WARM_TIMEOUT_MS }),
+    warmSwitch: (id) => WARM_SWITCH_IDS.includes(id),
     now: () => Date.now(),
     setTimeout: (fn, ms) => window.setTimeout(fn, ms),
     clearTimeout: (id) => window.clearTimeout(id),

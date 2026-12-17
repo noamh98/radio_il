@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import radioJson from './stations.json'
 import tvJson from './tv.json'
-import { broadcastRadioStations, radioStations, toTvAudio, TV_AUDIO_IDS, tvAudioStations, tvChannels } from './index'
+import { broadcastRadioStations, radioStations, toTvAudio, TV_AUDIO_IDS, tvAudioStations, tvChannels, WARM_SWITCH_IDS } from './index'
 import { radioGroupOrder, stationListSchema, tvCategories } from './stations.schema'
 
 describe('station lists', () => {
@@ -82,6 +82,15 @@ describe('station lists', () => {
       expect(audio.category).toBeUndefined()
       // the channel's own streams come last, as audioOnly HLS
       expect(audio.streams.slice(-tv!.streams.length)).toEqual(tv!.streams.map((s) => ({ ...s, audioOnly: true })))
+    }
+  })
+  it('every WARM_SWITCH_IDS id is in tvAudioStations, streams[0] is not hls and streams[1] is hls', () => {
+    expect(WARM_SWITCH_IDS).toHaveLength(4)
+    for (const id of WARM_SWITCH_IDS) {
+      const s = tvAudioStations.find((x) => x.id === id)
+      expect(s, id).toBeDefined()
+      expect(s!.streams[0].format, id).not.toBe('hls')
+      expect(s!.streams[1].format, id).toBe('hls')
     }
   })
   it('toTvAudio puts the sc stream first and keeps the HLS streams after it', () => {

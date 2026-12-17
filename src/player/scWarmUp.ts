@@ -1,5 +1,8 @@
 export type WarmUpResult = { ok: true; ms: number } | { ok: false; reason: 'timeout' | 'network' | 'aborted' }
 
+/** How long a warm-up may wait for a cold server. Shared by the engine wiring and the diagnostics probe. */
+export const WARM_TIMEOUT_MS = 20000
+
 export type WarmUpDeps = {
   fetch: (url: string, init: RequestInit) => Promise<unknown>
   signal: AbortSignal

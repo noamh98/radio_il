@@ -3,6 +3,7 @@ import type { Station } from '../data/stations.schema'
 import {
   LOAD_LIMIT_MS,
   PlayerEngine,
+  SC_SWITCH_LIMIT_MS,
   cheapestLevelIndex,
   RETRY_DELAYS_MS,
   STALL_LIMIT_MS,
@@ -12,6 +13,7 @@ import {
   type MediaLike,
 } from './engine'
 import type { AudioRendition } from './audioRendition'
+import type { WarmUpResult } from './scWarmUp'
 
 class FakeMedia extends EventTarget implements MediaLike {
   src = ''
@@ -693,5 +695,297 @@ describe('cheapestLevelIndex', () => {
 
   it('returns -1 for an empty list', () => {
     expect(cheapestLevelIndex([])).toBe(-1)
+  })
+})
+
+describe('engine warm switch (v1.5)', () => {
+  const SC = 'https://r.il.cdn-redge.media/sc/oil/freetv/live/keshet_12/live.livx'
+  const M3U8 = 'https://r.il.cdn-redge.media/livehls/oil/freetv/live/keshet_12/live.livx/playlist.m3u8'
+  const keshet: Station = {
+    id: 'keshet-12-audio', name: 'K', short: '12', color: '#FFFFFF', group: 'tvAudio',
+    streams: [
+      { url: SC, format: 'aac' },
+      { url: M3U8, format: 'hls', audioOnly: true },
+    ],
+  }
+  const WARM_IDS = ['keshet-12-audio', 'now-14-audio', 'knesset-audio', 'channel-16-audio']
+  type WarmCall = { url: string; signal: AbortSignal; resolve: (r: WarmUpResult) => void }
+  let warmCalls: WarmCall[]
+  let states: string[]
+  const microtasks = async () => {
+    for (let i = 0; i < 8; i++) await Promise.resolve() // no timers: fake timers stay where they are
+  }
+  const build = (opts: { warm?: boolean; slowHls?: Promise<void> } = {}) => {
+    warmCalls = []
+    hlsInstances = []
+    engine = new PlayerEngine({
+      media,
+      createHls: async (options) => {
+        if (opts.slowHls) await opts.slowHls
+        const h = new FakeHls(options)
+        hlsInstances.push(h)
+        return h
+      },
+      ...(opts.warm === false
+        ? {}
+        : {
+            warmUp: (url: string, signal: AbortSignal) =>
+              new Promise<WarmUpResult>((resolve) => warmCalls.push({ url, signal, resolve })),
+            warmSwitch: (id: string) => WARM_IDS.includes(id),
+          }),
+      now: () => Date.now(),
+      setTimeout: (fn, ms) => setTimeout(fn, ms) as unknown as number,
+      clearTimeout: (id) => clearTimeout(id),
+      setInterval: (fn, ms) => setInterval(fn, ms) as unknown as number,
+      clearInterval: (id) => clearInterval(id),
+      random: () => 0.5,
+    })
+    states = []
+    engine.subscribe(() => states.push(engine.getSnapshot().state))
+  }
+  const ok = (): WarmUpResult => ({ ok: true, ms: 10000 })
+
+  beforeEach(() => build())
+
+  it('a station in the list plays its HLS at once and starts a warm-up', async () => {
+    engine.play(keshet)
+    await flush()
+    expect(hlsInstances[0].source).toBe(M3U8)
+    expect(media.src).toBe('')
+    expect(warmCalls).toHaveLength(1)
+    expect(warmCalls[0].url).toBe(SC)
+    expect(engine.getAudioInfo()).toEqual({ path: 'lowest-level', bitrate: null, warming: true })
+  })
+
+  it('the switch sets media.src to the sc url right after the warm-up resolves, without advancing timers', async () => {
+    engine.play(keshet)
+    await flush()
+    media.emit('playing')
+    warmCalls[0].resolve(ok())
+    await microtasks()
+    expect(media.src).toBe(SC)
+    expect(engine.getSnapshot().state).toBe('loading')
+    expect(hlsInstances[0].destroyed).toBe(true)
+  })
+
+  it('after a successful warm-up it reports path direct', async () => {
+    engine.play(keshet)
+    await flush()
+    warmCalls[0].resolve(ok())
+    await microtasks()
+    expect(engine.getAudioInfo()).toStrictEqual({ path: 'direct', bitrate: null })
+  })
+
+  it('a warm-up that ends while HLS is still loading switches at once', async () => {
+    let openHls!: () => void
+    build({ slowHls: new Promise<void>((r) => (openHls = r)) })
+    engine.play(keshet)
+    warmCalls[0].resolve(ok())
+    await microtasks()
+    expect(media.src).toBe(SC)
+    openHls()
+    await flush()
+    expect(hlsInstances[0].destroyed).toBe(true) // the late hls.js is dropped (generation)
+    expect(hlsInstances[0].source).toBe('')
+    expect(media.src).toBe(SC)
+  })
+
+  it('a failed warm-up keeps HLS', async () => {
+    engine.play(keshet)
+    await flush()
+    warmCalls[0].resolve({ ok: false, reason: 'timeout' })
+    await microtasks()
+    expect(media.src).toBe('')
+    expect(hlsInstances[0].destroyed).toBe(false)
+    expect(engine.getSnapshot().state).toBe('loading')
+  })
+
+  it('a failed warm-up clears warming', async () => {
+    engine.play(keshet)
+    await flush()
+    expect(engine.getAudioInfo()?.warming).toBe(true)
+    warmCalls[0].resolve({ ok: false, reason: 'network' })
+    await microtasks()
+    expect(engine.getAudioInfo()).toStrictEqual({ path: 'lowest-level', bitrate: null })
+  })
+
+  it('pause during the warm-up aborts it and never switches', async () => {
+    engine.play(keshet)
+    await flush()
+    engine.pause()
+    expect(warmCalls[0].signal.aborted).toBe(true)
+    warmCalls[0].resolve(ok())
+    await microtasks()
+    expect(media.src).toBe('')
+    expect(engine.getSnapshot().state).toBe('paused')
+  })
+
+  it('an outside pause (phone call) aborts the warm-up (signal.aborted) and never switches', async () => {
+    engine.play(keshet)
+    await flush()
+    media.emit('pause')
+    expect(warmCalls[0].signal.aborted).toBe(true)
+    warmCalls[0].resolve(ok())
+    await microtasks()
+    expect(media.src).toBe('')
+    expect(engine.getSnapshot().state).toBe('paused')
+  })
+
+  it('pause() (sleep timer) aborts the warm-up', async () => {
+    engine.play(keshet)
+    await flush()
+    media.emit('playing')
+    engine.pause() // what the sleep timer calls
+    expect(warmCalls[0].signal.aborted).toBe(true)
+  })
+
+  it('stop() aborts the warm-up', async () => {
+    engine.play(keshet)
+    await flush()
+    engine.stop()
+    expect(warmCalls[0].signal.aborted).toBe(true)
+  })
+
+  it('a station change during the warm-up drops the old switch (generation)', async () => {
+    engine.play(keshet)
+    await flush()
+    engine.play(twoStreams)
+    await flush()
+    expect(warmCalls[0].signal.aborted).toBe(true)
+    warmCalls[0].resolve(ok())
+    await microtasks()
+    expect(media.src).toBe('https://one.example/live.mp3')
+    expect(engine.getSnapshot().station?.id).toBe('a')
+  })
+
+  it('the switch does not enter paused (selfPausing through release)', async () => {
+    engine.play(keshet)
+    await flush()
+    media.emit('playing')
+    states.length = 0
+    warmCalls[0].resolve(ok())
+    await microtasks()
+    expect(states).not.toContain('paused')
+    expect(engine.getSnapshot().state).toBe('loading')
+  })
+
+  it('sc that does not start within SC_SWITCH_LIMIT_MS (advance ≥ 6000ms) goes back to HLS, and the retry cycle skips sc without a warm-up', async () => {
+    engine.play(keshet)
+    await flush()
+    media.emit('playing')
+    warmCalls[0].resolve(ok())
+    await microtasks()
+    expect(media.src).toBe(SC)
+    await vi.advanceTimersByTimeAsync(SC_SWITCH_LIMIT_MS - 500)
+    expect(media.src).toBe(SC) // still within the short limit
+    await vi.advanceTimersByTimeAsync(2000) // the watchdog ticks every 2 s: fails at 6 s
+    expect(engine.getSnapshot().lastError).toBe('sc-switch-timeout')
+    expect(media.src).toBe('')
+    expect(hlsInstances).toHaveLength(2)
+    expect(hlsInstances[1].source).toBe(M3U8)
+    expect(warmCalls).toHaveLength(1) // no second warm-up
+    // the HLS fails too: the retry cycle plays the HLS stream once, with no sc and no warm-up
+    hlsInstances[1].fatal('network')
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0])
+    expect(hlsInstances).toHaveLength(3)
+    expect(media.src).toBe('')
+    expect(warmCalls).toHaveLength(1)
+  })
+
+  it('with scFailed the cycle plays streams[1] once, then retries', async () => {
+    engine.play(keshet)
+    await flush()
+    warmCalls[0].resolve(ok())
+    await microtasks()
+    media.emit('error') // the sc never started
+    await flush()
+    expect(hlsInstances).toHaveLength(2)
+    expect(media.src).toBe('')
+    hlsInstances[1].fatal('network') // the last stream failed: retry cycle
+    expect(engine.getSnapshot().state).toBe('reconnecting')
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0])
+    expect(hlsInstances).toHaveLength(3) // streams[1] again, once
+    expect(hlsInstances[2].source).toBe(M3U8)
+    expect(media.src).toBe('')
+    expect(warmCalls).toHaveLength(1)
+  })
+
+  it('HLS fatal while warming plays the sc cold, without a warm-up, and never replays the failed HLS first', async () => {
+    engine.play(keshet)
+    await flush()
+    hlsInstances[0].fatal('networkError:manifestLoadError')
+    await flush()
+    expect(media.src).toBe(SC)
+    expect(hlsInstances).toHaveLength(1) // the failed HLS did not play again
+    expect(warmCalls).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(SC_SWITCH_LIMIT_MS + 2000)
+    expect(media.src).toBe(SC) // the cold sc keeps the normal load limit
+  })
+
+  it('warming stays true after hls.js loads and after onBitrate', async () => {
+    engine.play(keshet)
+    await flush()
+    expect(engine.getAudioInfo()?.warming).toBe(true)
+    hlsInstances[0].bitrate(928000)
+    expect(engine.getAudioInfo()).toEqual({ path: 'lowest-level', bitrate: 928000, warming: true })
+  })
+
+  it('NotAllowedError on the switch play() → paused', async () => {
+    engine.play(keshet)
+    await flush()
+    media.playResult = () => Promise.reject(Object.assign(new Error('blocked'), { name: 'NotAllowedError' }))
+    warmCalls[0].resolve(ok())
+    await microtasks()
+    expect(engine.getSnapshot().state).toBe('paused')
+  })
+
+  it('resume after pause plays HLS again and starts a second warm-up', async () => {
+    engine.play(keshet)
+    await flush()
+    engine.pause()
+    engine.resume()
+    await flush()
+    expect(hlsInstances).toHaveLength(2)
+    expect(hlsInstances[1].source).toBe(M3U8)
+    expect(warmCalls).toHaveLength(2)
+    expect(warmCalls[1].signal.aborted).toBe(false)
+    expect(media.src).toBe('')
+  })
+
+  it('only stations in WARM_SWITCH_IDS warm and switch', async () => {
+    engine.play({ ...keshet, id: 'reshet-13-audio' })
+    await flush()
+    expect(media.src).toBe(SC)
+    expect(warmCalls).toHaveLength(0)
+    expect(hlsInstances).toHaveLength(0)
+  })
+
+  // guard: passes on the old code too
+  it('without warmUp in deps the 1.4.0 order stays (sc first)', async () => {
+    build({ warm: false })
+    engine.play(keshet)
+    await flush()
+    expect(media.src).toBe(SC)
+    expect(hlsInstances).toHaveLength(0)
+  })
+
+  // guard: passes on the old code too
+  it('reshet-13 and economy-10 keep sc first, cold', async () => {
+    for (const id of ['reshet-13-audio', 'economy-10-audio']) {
+      build()
+      media.src = ''
+      engine.play({ ...keshet, id })
+      await flush()
+      expect(media.src, id).toBe(SC)
+      expect(warmCalls, id).toHaveLength(0)
+    }
+  })
+
+  // guard: passes on the old code too
+  it('a tvAudio station with HLS first (no sc) never warms', async () => {
+    engine.play({ ...keshet, streams: [keshet.streams[1]] })
+    await flush()
+    expect(hlsInstances[0].source).toBe(M3U8)
+    expect(warmCalls).toHaveLength(0)
   })
 })
