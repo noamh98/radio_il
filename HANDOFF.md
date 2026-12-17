@@ -139,6 +139,9 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
 - 2026-12-16: TV-as-audio (audioOnly) now feeds only audio to MSE (`audioOnlyBuffer.ts`, wired in `browser.ts` createHls): a muxed TS stream gave the engine element a video SourceBuffer and Android Chrome pauses such media in the background.
 
 ### 2026-12-17
+- Owner phone report, set tv-audio, v1.4.0 (387a48a): 16/16 play. All 6 `sc` streams play natively (start 0.6–2.6 s;
+  knesset 10.5 s and economy-10 10.7 s, close to the 15 s load limit). `cors=blocked` on `sc` is expected (fetch only;
+  `<audio>` needs no CORS). HLS rows unchanged (184–418 MB/h). Still owed: full-player "שמע בלבד" and background check.
 - Released 1.4.0 (387a48a, deploy success). Final review (opus): release; its F1 fixed before release (an ended
   stream fell into the outside-pause path and stayed paused; now it moves to the next stream). (v1.4.0)
 - Added (v1.4, phases 1–4): `TV_AUDIO_IDS` (9 channels), `tvAudioStations`, `scAudioUrl` (plain `sc` stream first on the 6 Redge
