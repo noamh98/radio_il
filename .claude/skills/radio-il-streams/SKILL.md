@@ -10,7 +10,8 @@ description: Use when adding, fixing or removing a radio station or TV channel, 
   (`main|news|entertainment|kids|religion`) and optional `officialUrl`.
 - Schema (`src/data/stations.schema.ts`): https only, unique ids across both files, `short` ≤5 chars,
   light `color` hex (badge text is dark), at least one stream or an `officialUrl`, `audioOnly` on HLS only.
-- TV audio entries are derived (`toTvAudio` in `src/data/index.ts`). Never hand-write `-audio` ids.
+- TV audio entries are derived (`toTvAudio` in `src/data/index.ts`) and only for the ids in `TV_AUDIO_IDS` (9). Never hand-write `-audio` ids.
+- `sc` rule: the plain-audio twin (`/sc/oil/<path>/live.livx`) is built by `scAudioUrl` for `r.il.cdn-redge.media` HLS URLs only. Kan has no `sc` (404). No Arabic content (owner, 17.12.2026).
 - Ids are favorites keys on the owner's phone. Keep them stable.
 
 ## Sources that worked (16.12.2026)

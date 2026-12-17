@@ -4,19 +4,16 @@
 > radio, free TV channels, and the sound of every TV channel as radio.
 > **Stack:** Vite + React 19 + TypeScript + Tailwind v4 + hls.js, PWA, no server | **Language:** English
 > code / Hebrew RTL UI
-> **Live:** https://noamh98.github.io/radio_il/ · **Version:** 1.3.1 · **Last updated:** 2026-12-16
+> **Live:** https://noamh98.github.io/radio_il/ · **Version:** 1.4.0 · **Last updated:** 2026-12-17
 
 ---
 
 ## Next step (read this first)
 
-Version 1.3.0 is live (36516b1). Waiting for the owner's phone checks
-(list: `docs/plans/radio-il-v1.3.md` section 11):
-1. Run the "טלוויזיה כשמע" check on `#/check` and send the report (still owed since 1.2.0; shows `audio=rendition|muxed`).
-2. Watch Kan 11 for ten minutes on cellular: count the "loading" spinners and note whether the channel fails.
-3. Walk the section-11 list (retry button, row scroll, offline notice, font offline, sleep timer in the mini player and in TV, TV-as-audio group, shortcuts, recent row, PiP).
-4. Open question O-5: does the owner have a Cast device? Phase 18 (Cast) waits for the answer.
-If a check fails, fix it in one commit (Kan 11 jump: revert the phase-2 commit). Write to the owner in Hebrew.
+Version 1.4.0 is built on branch `claude/plan-v1.4` (not on `main` yet). Waiting for the owner's phone checks
+(list: `docs/plans/radio-il-v1.4.md` section 8): 3 tabs, the "טלוויזיה כשמע" check (16 lines, `playing x/16`),
+"שמע בלבד" in the full player (channel 16, now 14, economy 10), background audio, lock-screen pause/resume,
+and Kan 11 time to sound. Write to the owner in Hebrew.
 
 ## Current state
 
@@ -40,7 +37,7 @@ If a check fails, fix it in one commit (Kan 11 jump: revert the phase-2 commit).
 ## Architecture (TL;DR)
 
 One React page with hash routes. Station data is two JSON files validated by zod at import time; TV
-audio entries are derived from the TV list. One radio engine owns one `<audio>` element (state machine,
+audio entries are derived from 9 chosen TV channels (`TV_AUDIO_IDS`). One radio engine owns one `<audio>` element (state machine,
 stream fallback, retries, watchdog). TV has its own `<video>` player with hls.js. Media Session is
 shared: TV claims it while open. A service worker precaches the shell only. Full picture →
 [ARCHITECTURE.md](ARCHITECTURE.md); task → files → [docs/MAP.md](docs/MAP.md).
@@ -81,7 +78,7 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
 | `vite.config.ts` workbox | `runtimeCaching: []` | A cached stream breaks live playback. `npm run check:pwa` proves no stream goes through the SW. |
 | `vite.config.ts` CSP | dev server | The CSP is build-only; adding it to `index.html` breaks `npm run dev`. |
 | `stations.json` / `tv.json` | ids | Ids are favorites keys in the owner's localStorage. Renaming an id silently drops a favorite. |
-| `tv.json` | derived `-audio` entries | Every TV channel with a stream becomes a radio entry. Do not add `-audio` entries by hand. |
+| `tv.json`, `TV_AUDIO_IDS` | derived `-audio` entries | Only the 9 ids in `TV_AUDIO_IDS` become radio entries. Do not add `-audio` entries by hand. |
 | `lowestLevel.ts`, `audioRendition.ts` | diagnostics probe | Shared by the engine and the `tv-audio` probe: a change shifts both data use and the report. |
 | `engine.ts` snapshot | `getAudioInfo` store | Audio path and bitrate live beside the snapshot (own listeners), so a bitrate report does not wake Media Session or prefs. |
 | Deploy | `github-pages` environment | Only `main` may deploy. Repo settings cannot be changed from an agent session (proxy refuses). |
@@ -140,3 +137,10 @@ tap TV channel → TvPlayer: engine.pause() → claim Media Session → hls.js �
   after failure, no stale failed label. Published 1.3.0: commit 36516b1 on `main`, deploy run success.
 - Rule (owner): plan improver, plan QA and the final pre-release review run on opus (AGENTS.md → Plan gate).
 - 2026-12-16: TV-as-audio (audioOnly) now feeds only audio to MSE (`audioOnlyBuffer.ts`, wired in `browser.ts` createHls): a muxed TS stream gave the engine element a video SourceBuffer and Android Chrome pauses such media in the background.
+
+### 2026-12-17 (v1.4.0)
+- Added (v1.4, phases 1–4): `TV_AUDIO_IDS` (9 channels), `tvAudioStations`, `scAudioUrl` (plain `sc` stream first on the 6 Redge
+  channels; Kan has none), third tab `#/tvaudio` (`TvAudio.tsx`, `RestoredMiniPlayer.tsx`), `tabListFor` in `neighbors.ts`,
+  engine path `direct` with a "שמע בלבד" line and no cellular warning, `probePathFor` and native-audio probe, `unknown` codecs.
+- Removed (owner): all Arabic content (`a-shams`, `makan-33`, the `arabic` group). Favorites for them are dropped silently.
+- Released 1.4.0 in docs and `package.json` (phase 5). Owner phone checks pending.

@@ -33,16 +33,20 @@ Pages. The `github-pages` environment allows `main` only. The site is public; th
 
 - **Data** (`src/data/`): `stations.json` (radio) and `tv.json` (TV, with `category` and optional
   `officialUrl`) are validated by zod in `stations.schema.ts` at import time — a bad entry breaks the
-  build, not the phone. `index.ts` derives one radio entry per TV channel with a stream (`toTvAudio`:
-  id `<tv-id>-audio`, group `tvAudio`, every stream `audioOnly: true`). Never hand-write `-audio` entries.
-  `radioStations` = hand-written radio + derived TV audio; `broadcastRadioStations` = hand-written only.
+  build, not the phone. `index.ts` derives a radio entry only for the 9 TV channels in `TV_AUDIO_IDS`
+  (`toTvAudio`: id `<tv-id>-audio`, group `tvAudio`). The first stream is the plain-audio `sc` twin when
+  the channel has a Redge HLS stream (`scAudioUrl`, `format: 'aac'`, 6 of 9; Kan has no `sc`); then every
+  stream of the channel with `audioOnly: true`. Never hand-write `-audio` entries.
+  `radioStations` = hand-written radio + derived TV audio; `broadcastRadioStations` = hand-written only;
+  `tvAudioStations` = the 9 entries in `TV_AUDIO_IDS` order. No Arabic content (owner, 17.12.2026):
+  the `arabic` group, `a-shams` and `makan-33` are gone.
 - **Radio engine** (`src/player/engine.ts`): one `<audio>` element for the app's whole life, a state
   machine `idle → loading → playing ⇄ paused`, plus `reconnecting` and `failed`. Per station it falls
   back through `streams[]`, then retries 3 times with jittered 1/3/8 s delays, with a watchdog for
   stalls and load timeouts. A `generation` counter drops events from an old connection — any new async
   step must check it. Pause closes the connection after 60 s; resume always reconnects (live edge).
   All browser objects are injected (`EngineDeps`), so tests use fakes; `browser.ts` builds the real one.
-- **HLS choice**: radio HLS is native-first. `audioOnly` HLS always uses hls.js. The engine first reads
+- **HLS choice**: a plain `sc` stream (not HLS) plays in `<audio>` directly: path `direct`, `NowPlaying` shows "שמע בלבד", no data-cost line and no cellular notice. If it fails, the engine falls to the channel's HLS. Radio HLS is native-first. `audioOnly` HLS always uses hls.js. The engine first reads
   the master playlist (`audioRendition.ts`, 5 s limit, same `generation` rule): a separate audio track
   (`#EXT-X-MEDIA:TYPE=AUDIO` with a URI) is played alone, so no picture is downloaded; otherwise, or on
   any failure of that step, the stream is capped to the cheapest level (`lowestLevel.ts`). Both are shared
@@ -65,7 +69,7 @@ Pages. The `github-pages` environment allows `main` only. The site is public; th
 - **Fonts and CI**: Heebo is self-hosted (`@fontsource-variable/heebo`, precached, no Google Fonts, no
   external font request). `deploy.yml` has `paths-ignore` for `docs/**`, `**/*.md`, `.claude/**`: a docs-only
   push does not publish. The manifest has two shortcuts (last station, TV).
-- **Routing**: hash routes in `App.tsx` — `#/` radio, `#/now` full player, `#/tv`, `#/check`.
+- **Routing**: hash routes in `App.tsx` — `#/` radio, `#/now` full player, `#/tv`, `#/tvaudio` (third tab "טלוויזיה כשמע", `TvAudio.tsx`), `#/check`. Prev/next stay inside the tab (`tabListFor` in `neighbors.ts`).
   No router library; the Android back button works through the hash.
 - **Diagnostics** (`#/check`, `src/diagnostics/`): three sets — radio, TV, TV as audio — probed from
   the owner's phone; the copied report starts with `version:` and `set:` lines. This is the only way to

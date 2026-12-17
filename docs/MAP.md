@@ -5,7 +5,7 @@ Task → the files to read and change. Paths only; read the symbol, not the whol
 | Task | Files |
 |---|---|
 | Add / fix a radio station | `src/data/stations.json` (one object per line), then `npm run verify` |
-| Add / fix a TV channel | `src/data/tv.json` (`category`, optional `officialUrl`); its radio "audio" entry appears by itself (`src/data/index.ts` → `toTvAudio`) |
+| Add / fix a TV channel | `src/data/tv.json` (`category`, optional `officialUrl`); a channel gets a "TV as audio" entry only when its id is added to `TV_AUDIO_IDS` in `src/data/index.ts` (`toTvAudio`; the `sc` stream comes from `src/data/scAudio.ts`, Redge hosts only) |
 | Change what a station may contain | `src/data/stations.schema.ts` + `stations.schema.test.ts` |
 | Group names / TV categories shown in the UI | `groupLabels` and the category labels in `src/data/stations.schema.ts` |
 | Radio playback, retries, stall detection | `src/player/engine.ts` + `engine.test.ts` (fakes) |
@@ -31,6 +31,9 @@ Task → the files to read and change. Paths only; read the symbol, not the whol
 | Icons | `src/components/icons.tsx` (inline SVG; `BackIcon` points right) |
 | Error / warning box | `src/components/Alert.tsx` (amber, inline) |
 | Routes | `src/App.tsx` (hash routes) |
+| Third tab "טלוויזיה כשמע" | `src/pages/TvAudio.tsx`, `src/components/Tabs.tsx`, `src/components/RestoredMiniPlayer.tsx` (shared with `Home.tsx`) |
+| Prev/next inside a tab | `tabListFor` in `src/player/neighbors.ts` |
+| "שמע בלבד" line, `direct` path | `src/player/engine.ts`, `src/pages/NowPlaying.tsx`, `src/player/dataCost.ts` |
 | Service worker, manifest, CSP, version injection | `vite.config.ts` |
 | "New version" bar | `src/components/useAppUpdate.ts`, `UpdateBanner.tsx` |
 | Version line | `src/version.ts`, `src/components/VersionTag.tsx`, `package.json` `version` |

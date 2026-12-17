@@ -5,7 +5,7 @@
 ```
 ┌──────────────────────── Android Chrome (installed PWA) ────────────────────────┐
 │                                                                                 │
-│  App.tsx (hash routes)  #/ Home · #/now NowPlaying · #/tv Tv · #/check Diagnostics
+│  App.tsx (hash routes)  #/ Home · #/now NowPlaying · #/tv Tv · #/tvaudio TvAudio · #/check Diagnostics
 │        │                         │                          │                   │
 │        ▼                         ▼                          ▼                   │
 │  ┌─────────────┐  snapshot  ┌─────────────┐          ┌──────────────┐           │
@@ -35,7 +35,7 @@ Hosting: GitHub Pages, built and deployed by `.github/workflows/deploy.yml` on p
 - **Files:** `stations.json`, `tv.json`, `stations.schema.ts`, `index.ts`
 - **Responsibility:** the station lists, validated at import (https only, unique ids, badge text ≤5,
   light colour, stream or `officialUrl`, `category` for TV only, `audioOnly` for HLS only).
-  `index.ts` derives TV-audio radio entries (`toTvAudio`).
+  `index.ts` derives one TV-audio radio entry for each of the 9 ids in `TV_AUDIO_IDS` (`toTvAudio`; `scAudio.ts` adds the plain `sc` stream first for Redge channels) and exports `tvAudioStations`.
 - **Does NOT:** fetch anything at run time. A new station is a JSON edit plus `npm run verify`.
 
 ### Radio engine — `src/player/engine.ts`, `browser.ts`, `usePlayer.ts`
